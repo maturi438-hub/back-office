@@ -4,7 +4,9 @@ import {
   BarChart3,
   CreditCard,
   FileCheck2,
+  FileSpreadsheet,
   FileUp,
+  History,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -39,6 +41,8 @@ const TAB_TITLES: Record<DashboardTab, string> = {
   payments: 'Payments',
   exceptions: 'Exceptions',
   reports: 'Reports',
+  'google-sheets': 'Google Sheets',
+  'audit-log': 'Audit Log',
   'user-management': 'User Management',
   settings: 'Settings',
 };
@@ -65,6 +69,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     { id: 'payments', label: 'Payments', icon: <CreditCard className="w-[18px] h-[18px]" /> },
     { id: 'exceptions', label: 'Exceptions', icon: <AlertTriangle className="w-[18px] h-[18px]" />, badge: exceptionsCount },
     { id: 'reports', label: 'Reports', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
+    { id: 'google-sheets', label: 'Google Sheets', icon: <FileSpreadsheet className="w-[18px] h-[18px]" /> },
+    { id: 'audit-log', label: 'Audit Log', icon: <History className="w-[18px] h-[18px]" /> },
   ];
 
   const secondaryNav: Array<{ id: DashboardTab; label: string; icon: React.ReactNode }> = [

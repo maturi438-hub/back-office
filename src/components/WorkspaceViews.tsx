@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
+  FileSpreadsheet,
   FileText,
   FileUp,
   Loader2,
@@ -910,7 +911,10 @@ export const ExceptionsView: React.FC<{
 };
 
 /* 7. Reports View */
-export const ReportsView: React.FC<{ invoices: Invoice[] }> = ({ invoices }) => {
+export const ReportsView: React.FC<{
+  invoices: Invoice[];
+  onOpenGoogleSheets?: () => void;
+}> = ({ invoices, onOpenGoogleSheets }) => {
   const totalSpend = useMemo(() => invoices.reduce((sum, i) => sum + i.amount, 0), [invoices]);
   const totalGst = useMemo(() => invoices.reduce((sum, i) => sum + i.gst, 0), [invoices]);
   const exceptionCount = useMemo(() => invoices.filter((i) => i.status !== 'Matched').length, [invoices]);
@@ -974,7 +978,7 @@ export const ReportsView: React.FC<{ invoices: Invoice[] }> = ({ invoices }) => 
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <article className="bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h3 className="text-base font-semibold text-on-surface">Full Reconciliation Ledger (CSV)</h3>
@@ -1007,6 +1011,25 @@ export const ReportsView: React.FC<{ invoices: Invoice[] }> = ({ invoices }) => 
             <Download className="w-4 h-4" />
             <span>Download Exceptions CSV</span>
           </button>
+        </article>
+
+        <article className="bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-base font-semibold text-on-surface">Sync to Google Sheets</h3>
+            <p className="text-[13px] text-on-surface-variant">
+              Push reconciled invoices, exceptions, or purchase orders directly into a live Google Spreadsheet.
+            </p>
+          </div>
+          {onOpenGoogleSheets && (
+            <button
+              type="button"
+              onClick={onOpenGoogleSheets}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-secondary-container text-on-secondary-container hover:brightness-110 text-sm font-medium self-start cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Open Google Sheets Sync</span>
+            </button>
+          )}
         </article>
       </div>
     </div>

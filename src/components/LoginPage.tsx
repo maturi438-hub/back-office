@@ -1,17 +1,22 @@
 import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, Layers, Shield } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Layers, Shield } from 'lucide-react';
 import { AppRoute, SessionUser } from '../types';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface LoginPageProps {
   onNavigate: (route: AppRoute) => void;
   onSignIn: (user: Partial<SessionUser> & { email: string }) => void;
   onCreateAccount: (data: { name: string; organization: string; email: string }) => void;
+  onGoogleSignIn: () => Promise<void>;
+  isGoogleSigningIn: boolean;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({
   onNavigate,
   onSignIn,
   onCreateAccount,
+  onGoogleSignIn,
+  isGoogleSigningIn,
 }) => {
   const [mode, setMode] = useState<'signin' | 'register'>('signin');
   const [showPassword, setShowPassword] = useState(false);
@@ -39,12 +44,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     });
   };
 
-  const handleSso = (provider: 'Google SSO' | 'Microsoft Entra') => {
+  const handleEntraSso = () => {
     onSignIn({
       email: 'elena.chen@northstarops.io',
       name: 'Elena Chen',
       role: 'Finance Manager',
-      organization: provider === 'Google SSO' ? 'Northstar Operations Inc.' : 'Northstar Enterprise',
+      organization: 'Northstar Enterprise',
     });
   };
 
@@ -264,20 +269,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <div className="flex-1 h-px bg-outline-variant" />
           </div>
 
-          {/* SSO Alternatives */}
-          <div className="grid grid-cols-2 gap-2">
+          {/* Official Google Sign-In & Enterprise SSO */}
+          <div className="flex flex-col gap-2.5">
+            <GoogleSignInButton
+              fullWidth
+              onClick={onGoogleSignIn}
+              disabled={isGoogleSigningIn}
+              label={isGoogleSigningIn ? 'Signing in with Google...' : 'Sign in with Google'}
+            />
             <button
               type="button"
-              onClick={() => handleSso('Google SSO')}
-              className="inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container-high transition-colors text-xs font-medium cursor-pointer"
-            >
-              <KeyRound className="w-4 h-4" aria-hidden="true" />
-              <span>Google SSO</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSso('Microsoft Entra')}
-              className="inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container-high transition-colors text-xs font-medium cursor-pointer"
+              onClick={handleEntraSso}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container-high transition-colors text-xs font-medium cursor-pointer"
             >
               <Shield className="w-4 h-4" aria-hidden="true" />
               <span>Microsoft Entra</span>

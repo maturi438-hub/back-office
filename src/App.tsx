@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import {
   AppRoute,
+  AuditActionType,
+  AuditLogEntry,
   DashboardTab,
   ExceptionCategory,
   Invoice,
@@ -15,6 +17,7 @@ import {
 } from './types';
 import {
   DEFAULT_SESSION_USER,
+  INITIAL_AUDIT_LOGS,
   INITIAL_INVOICES,
   INITIAL_PAYMENTS,
   INITIAL_PURCHASE_ORDERS,
@@ -27,6 +30,8 @@ import { DashboardLayout } from './components/DashboardLayout';
 import { OverviewView } from './components/OverviewView';
 import { UserManagementView } from './components/UserManagementView';
 import { InvoiceDrawer } from './components/InvoiceDrawer';
+import { GoogleSheetsView } from './components/GoogleSheetsView';
+import { AuditLogView } from './components/AuditLogView';
 import {
   ExceptionsView,
   InvoiceProcessingView,
@@ -37,6 +42,7 @@ import {
   SettingsView,
   UploadDocumentsView,
 } from './components/WorkspaceViews';
+import { googleSignIn, googleSignOut, initAuth } from './services/googleAuth';
 
 const STORAGE_KEY = 'backoffice_ai_workspace_v1';
 
@@ -45,8 +51,16 @@ interface PersistedState {
   purchaseOrders: PurchaseOrder[];
   payments: PaymentRecord[];
   members: TeamMember[];
+  auditLogs: AuditLogEntry[];
   settings: WorkspaceSettings;
   sessionUser: SessionUser;
+}
+
+function formatAuditTimestamp(): string {
+  const now = new Date();
+  const datePart = now.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+  const timePart = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return `${datePart} · ${timePart}`;
 }
 
 function loadInitialState(): PersistedState {
@@ -60,6 +74,7 @@ function loadInitialState(): PersistedState {
           purchaseOrders: parsed.purchaseOrders,
           payments: parsed.payments || INITIAL_PAYMENTS,
           members: parsed.members,
+          auditLogs: parsed.auditLogs || INITIAL_AUDIT_LOGS,
           settings: parsed.settings || INITIAL_SETTINGS,
           sessionUser: parsed.sessionUser || DEFAULT_SESSION_USER,
         };
@@ -73,6 +88,7 @@ function loadInitialState(): PersistedState {
     purchaseOrders: INITIAL_PURCHASE_ORDERS,
     payments: INITIAL_PAYMENTS,
     members: INITIAL_TEAM_MEMBERS,
+    auditLogs: INITIAL_AUDIT_LOGS,
     settings: INITIAL_SETTINGS,
     sessionUser: DEFAULT_SESSION_USER,
   };
@@ -90,22 +106,42 @@ export default function App() {
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(initial.purchaseOrders);
   const [payments, setPayments] = useState<PaymentRecord[]>(initial.payments);
   const [members, setMembers] = useState<TeamMember[]>(initial.members);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(initial.auditLogs);
   const [settings, setSettings] = useState<WorkspaceSettings>(initial.settings);
   const [sessionUser, setSessionUser] = useState<SessionUser>(initial.sessionUser);
 
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
+  // In-memory Google OAuth access token state (never persisted to storage)
+  const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
+  const [googleEmail, setGoogleEmail] = useState<string | null>(null);
+  const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = initAuth(
+      (user, token) => {
+        setGoogleAccessToken(token);
+        setGoogleEmail(user.email || null);
+      },
+      () => {
+        setGoogleAccessToken(null);
+        setGoogleEmail(null);
+      },
+    );
+    return () => unsubscribe();
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ invoices, purchaseOrders, payments, members, settings, sessionUser }),
+        JSON.stringify({ invoices, purchaseOrders, payments, members, auditLogs, settings, sessionUser }),
       );
     } catch {
       // ignore storage quota errors
     }
-  }, [invoices, purchaseOrders, payments, members, settings, sessionUser]);
+  }, [invoices, purchaseOrders, payments, members, auditLogs, settings, sessionUser]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -114,11 +150,52 @@ export default function App() {
     }, 3500);
   };
 
-  // Keep Exceptions sidebar badge synchronized with baseline 18 + live deltas
   const activeExceptionsCount = useMemo(() => {
     const currentNonMatched = invoices.filter((i) => i.status !== 'Matched').length;
     return Math.max(0, 18 - (5 - currentNonMatched));
   }, [invoices]);
+
+  const handleGoogleLogin = async (enterDashboardOnSuccess: boolean) => {
+    setIsGoogleSigningIn(true);
+    try {
+      const res = await googleSignIn();
+      if (res) {
+        setGoogleAccessToken(res.accessToken);
+        setGoogleEmail(res.user.email || null);
+        if (enterDashboardOnSuccess) {
+          const email = res.user.email || 'user@company.com';
+          const displayName = res.user.displayName || email.split('@')[0];
+          const parts = displayName.trim().split(/\s+/);
+          const initials =
+            parts.length >= 2
+              ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+              : displayName.slice(0, 2).toUpperCase();
+          setSessionUser({
+            name: displayName,
+            email,
+            initials,
+            role: 'Finance Manager',
+            organization: settings.organizationName,
+          });
+          setActiveTab('overview');
+          setRoute('dashboard');
+        }
+        showToast(`Connected Google account (${res.user.email || 'Workspace'}).`);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Google sign-in was cancelled or failed.';
+      showToast(msg);
+    } finally {
+      setIsGoogleSigningIn(false);
+    }
+  };
+
+  const handleGoogleDisconnect = async () => {
+    await googleSignOut();
+    setGoogleAccessToken(null);
+    setGoogleEmail(null);
+    showToast('Disconnected Google Workspace session.');
+  };
 
   const handleSignIn = (user: Partial<SessionUser> & { email: string }) => {
     const matchedMember = members.find((m) => m.email.toLowerCase() === user.email.toLowerCase());
@@ -181,9 +258,18 @@ export default function App() {
     showToast(`Workspace "${data.organization}" created.`);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setSelectedInvoice(null);
+    if (googleAccessToken) {
+      await googleSignOut();
+      setGoogleAccessToken(null);
+      setGoogleEmail(null);
+    }
     setRoute('login');
+  };
+
+  const appendAuditEntries = (entries: AuditLogEntry[]) => {
+    setAuditLogs((prev) => [...entries, ...prev]);
   };
 
   const handleResolveInvoice = (
@@ -193,6 +279,35 @@ export default function App() {
     note: string,
     reviewer: string,
   ) => {
+    const existing = invoices.find((inv) => inv.id === id);
+    if (existing) {
+      const action: AuditActionType =
+        status === 'Duplicate'
+          ? 'Duplicate Flagged'
+          : status === 'Matched' && existing.status !== 'Matched'
+            ? 'Approved & Matched'
+            : existing.status !== status
+              ? 'Status Changed'
+              : 'Note Updated';
+
+      appendAuditEntries([
+        {
+          id: `aud-${Date.now()}`,
+          timestamp: formatAuditTimestamp(),
+          invoiceId: existing.id,
+          invoiceNumber: existing.invoiceNumber,
+          vendor: existing.vendor,
+          action,
+          previousStatus: existing.status !== status ? existing.status : undefined,
+          newStatus: status,
+          poNumber: poNumber || existing.poNumber || undefined,
+          note: note.trim() || `Updated status to ${status}.`,
+          actorName: reviewer,
+          actorRole: sessionUser.role,
+        },
+      ]);
+    }
+
     setInvoices((prev) =>
       prev.map((inv) =>
         inv.id === id
@@ -213,6 +328,23 @@ export default function App() {
 
   const handleAddInvoice = (invoice: Invoice) => {
     setInvoices((prev) => [invoice, ...prev]);
+    appendAuditEntries([
+      {
+        id: `aud-${Date.now()}`,
+        timestamp: formatAuditTimestamp(),
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
+        vendor: invoice.vendor,
+        action: invoice.status === 'Duplicate' ? 'Duplicate Flagged' : 'Invoice Extracted',
+        newStatus: invoice.status,
+        poNumber: invoice.poNumber || undefined,
+        note:
+          invoice.reviewerNote ||
+          `Extracted via AI pipeline (${invoice.ocrConfidence}% confidence) and matched automatically.`,
+        actorName: 'BackOffice Extraction Engine',
+        actorRole: 'AI Pipeline',
+      },
+    ]);
     showToast(`${invoice.invoiceNumber} added (${invoice.status}).`);
   };
 
@@ -254,6 +386,7 @@ export default function App() {
     setPurchaseOrders(INITIAL_PURCHASE_ORDERS);
     setPayments(INITIAL_PAYMENTS);
     setMembers(INITIAL_TEAM_MEMBERS);
+    setAuditLogs(INITIAL_AUDIT_LOGS);
     setSettings(INITIAL_SETTINGS);
     setSessionUser(DEFAULT_SESSION_USER);
     showToast('Workspace reset to default Nov 2026 baseline.');
@@ -276,6 +409,8 @@ export default function App() {
           onNavigate={setRoute}
           onSignIn={handleSignIn}
           onCreateAccount={handleCreateAccount}
+          onGoogleSignIn={() => handleGoogleLogin(true)}
+          isGoogleSigningIn={isGoogleSigningIn}
         />
       )}
 
@@ -353,7 +488,53 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'reports' && <ReportsView invoices={invoices} />}
+          {activeTab === 'reports' && (
+            <ReportsView
+              invoices={invoices}
+              onOpenGoogleSheets={() => setActiveTab('google-sheets')}
+            />
+          )}
+
+          {activeTab === 'google-sheets' && (
+            <GoogleSheetsView
+              accessToken={googleAccessToken}
+              googleEmail={googleEmail}
+              isSigningIn={isGoogleSigningIn}
+              onGoogleSignIn={() => handleGoogleLogin(false)}
+              onGoogleDisconnect={handleGoogleDisconnect}
+              invoices={invoices}
+              purchaseOrders={purchaseOrders}
+              onImportInvoices={(imported) => {
+                setInvoices((prev) => [...imported, ...prev]);
+                appendAuditEntries(
+                  imported.map((inv, idx) => ({
+                    id: `aud-gs-${Date.now()}-${idx}`,
+                    timestamp: formatAuditTimestamp(),
+                    invoiceId: inv.id,
+                    invoiceNumber: inv.invoiceNumber,
+                    vendor: inv.vendor,
+                    action: 'Sheet Imported',
+                    newStatus: inv.status,
+                    poNumber: inv.poNumber || undefined,
+                    note: inv.reviewerNote || 'Imported from connected Google Spreadsheet.',
+                    actorName: sessionUser.name,
+                    actorRole: sessionUser.role,
+                  })),
+                );
+              }}
+              onImportPurchaseOrders={(imported) => setPurchaseOrders((prev) => [...imported, ...prev])}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'audit-log' && (
+            <AuditLogView
+              logs={auditLogs}
+              invoices={invoices}
+              searchQuery={searchQuery}
+              onInspectInvoice={setSelectedInvoice}
+            />
+          )}
 
           {activeTab === 'user-management' && (
             <UserManagementView
@@ -380,6 +561,7 @@ export default function App() {
           <InvoiceDrawer
             invoice={selectedInvoice}
             purchaseOrders={purchaseOrders}
+            auditLogs={auditLogs}
             reviewerName={sessionUser.name}
             onClose={() => setSelectedInvoice(null)}
             onResolve={handleResolveInvoice}

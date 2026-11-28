@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Copy, FileCheck2, X } from 'lucide-react';
-import { Invoice, InvoiceStatus, PurchaseOrder } from '../types';
+import { CheckCircle2, Copy, FileCheck2, History, X } from 'lucide-react';
+import { AuditLogEntry, Invoice, InvoiceStatus, PurchaseOrder } from '../types';
 import { formatCurrency } from '../utils/csvExport';
 import { StatusBadge } from './StatusBadge';
 
 interface InvoiceDrawerProps {
   invoice: Invoice | null;
   purchaseOrders: PurchaseOrder[];
+  auditLogs: AuditLogEntry[];
   reviewerName: string;
   onClose: () => void;
   onResolve: (id: string, status: InvoiceStatus, poNumber: string, note: string, reviewer: string) => void;
@@ -15,6 +16,7 @@ interface InvoiceDrawerProps {
 export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
   invoice,
   purchaseOrders,
+  auditLogs,
   reviewerName,
   onClose,
   onResolve,
@@ -169,6 +171,43 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
               className="rounded bg-surface-container border border-outline-variant px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
             />
           </div>
+
+          {/* Per-Invoice Audit History */}
+          {(() => {
+            const invoiceHistory = auditLogs.filter(
+              (entry) => entry.invoiceId === invoice.id || entry.invoiceNumber === invoice.invoiceNumber,
+            );
+            return (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant">
+                  <History className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Audit History ({invoiceHistory.length})</span>
+                </div>
+                {invoiceHistory.length === 0 ? (
+                  <p className="text-xs text-on-surface-variant bg-surface-container border border-outline-variant rounded p-3">
+                    No prior changes recorded for this invoice yet.
+                  </p>
+                ) : (
+                  <div className="bg-surface-container border border-outline-variant rounded-md divide-y divide-outline-variant">
+                    {invoiceHistory.map((entry) => (
+                      <div key={entry.id} className="p-3 flex flex-col gap-1">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-on-surface">{entry.action}</span>
+                          <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                            {entry.timestamp}
+                          </span>
+                        </div>
+                        <p className="text-xs text-on-surface-variant leading-relaxed">{entry.note}</p>
+                        <span className="text-[11px] text-on-surface-variant">
+                          {entry.actorName} ({entry.actorRole})
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Action Footer */}

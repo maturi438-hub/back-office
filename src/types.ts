@@ -9,6 +9,8 @@ export type DashboardTab =
   | 'payments'
   | 'exceptions'
   | 'reports'
+  | 'google-sheets'
+  | 'audit-log'
   | 'user-management'
   | 'settings';
 
@@ -99,4 +101,27 @@ export interface SessionUser {
   initials: string;
   role: UserRole;
   organization: string;
+}
+
+export type AuditActionType =
+  | 'Approved & Matched'
+  | 'Status Changed'
+  | 'Duplicate Flagged'
+  | 'Note Updated'
+  | 'Invoice Extracted'
+  | 'Sheet Imported';
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  vendor: string;
+  action: AuditActionType;
+  previousStatus?: InvoiceStatus;
+  newStatus: InvoiceStatus;
+  poNumber?: string;
+  note: string;
+  actorName: string;
+  actorRole: UserRole | 'AI Pipeline';
 }
