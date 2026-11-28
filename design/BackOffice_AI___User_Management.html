@@ -1,0 +1,520 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Management — BackOffice AI Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="0258d2b5895b9e10===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#635BFF',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#24215E',
+        'on-primary-container': '#E2DFFF',
+        'secondary': '#22C55E',
+        'on-secondary': '#052E16',
+        'secondary-container': '#0E3B22',
+        'on-secondary-container': '#BBF7D0',
+        'surface': '#0B1120',
+        'on-surface': '#F8FAFC',
+        'on-surface-variant': '#94A3B8',
+        'surface-container-low': '#111827',
+        'surface-container': '#172033',
+        'surface-container-high': '#1E293B',
+        'outline': '#475569',
+        'outline-variant': '#263248',
+        'warning': '#F59E0B',
+        'on-warning': '#451A03',
+        'warning-container': '#3B2808',
+        'on-warning-container': '#FDE68A',
+        'error': '#EF4444',
+        'on-error': '#1C1C1C',
+        'error-container': '#3F1518',
+        'on-error-container': '#FECACA',
+        'white': '#FFFFFF',
+        'on-white': '#0B1120',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '48px',
+        'section-lg': '80px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '48px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex bg-surface text-on-surface">
+
+    <!-- Persistent Left Sidebar (Matches DashboardOverview.html verbatim) -->
+    <aside id="dashboard-sidebar" class="hidden lg:flex lg:w-64 lg:shrink-0 min-h-screen flex-col justify-between bg-surface-container-low border-r border-outline-variant">
+      <div class="flex flex-col">
+        <!-- Brand Header -->
+        <div class="h-16 px-gutter-md border-b border-outline-variant flex items-center justify-between">
+          <a href="../landing-page/BackOfficeAILanding.html" class="flex items-center gap-gutter-sm">
+            <div class="w-8 h-8 rounded bg-primary flex items-center justify-center text-on-primary">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">layers</span>
+            </div>
+            <span class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">BackOffice AI</span>
+          </a>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Dashboard Navigation" class="p-gutter-sm flex flex-col gap-1">
+          <a href="../dashboard-overview/DashboardOverview.html" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Overview</span>
+          </a>
+          <a href="#invoice-processing" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">document_scanner</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Invoice Processing</span>
+          </a>
+          <a href="#upload-documents" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">upload_file</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Upload Documents</span>
+          </a>
+          <a href="#reconciliation" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Reconciliation</span>
+          </a>
+          <a href="#purchase-orders" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shopping_bag</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Purchase Orders</span>
+          </a>
+          <a href="#payments" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Payments</span>
+          </a>
+          <a href="#exceptions" class="flex items-center justify-between px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">warning</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Exceptions</span>
+            </span>
+            <!-- COMPONENT: badge-numeric -->
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full bg-warning-container text-on-warning-container tabular-nums">
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">18</span>
+            </span>
+          </a>
+          <a href="#reports" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Reports</span>
+          </a>
+
+          <div class="my-gutter-sm border-t border-outline-variant"></div>
+
+          <a href="#user-management" class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-primary-container text-on-primary-container">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">group</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">User Management</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- User Profile & Logout -->
+      <div class="p-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-sm">
+        <div class="px-3 py-2 flex items-center gap-gutter-sm">
+          <div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label text-label-md">
+            EC
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-label text-label-md text-on-surface truncate" data-design-text-token="label-md">Elena Chen</span>
+            <span class="font-body text-body-sm text-on-surface-variant truncate" data-design-text-token="body-sm">Finance Manager</span>
+          </div>
+        </div>
+        <a href="../login/Login.html" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-error-container hover:bg-surface-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Logout</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Sticky Top Bar (Shell Parity with DashboardOverview) -->
+      <header class="sticky top-0 z-20 h-16 bg-surface/95 border-b border-outline-variant px-gutter-md md:px-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" id="sidebar-toggle" aria-label="Toggle navigation sidebar" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+          <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">User Management</h1>
+          <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container whitespace-nowrap">
+            <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Demo Mode</span>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="hidden md:flex items-center bg-surface-container border border-outline-variant rounded px-3 py-1.5 gap-gutter-sm w-64">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search invoices, vendors, POs..." aria-label="Search invoices, vendors, or purchase orders" class="w-full bg-transparent border-0 p-0 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:ring-0">
+          </div>
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2 rounded bg-primary text-on-primary hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change whitespace-nowrap">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">upload_file</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Upload</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main User Management Content -->
+      <main id="user-management" class="flex-1 p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-lg">
+
+        <!-- Role-Based Access Overview Cards -->
+        <section aria-label="Role Permissions Overview" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Admin</h2>
+              <span class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">1 member</span>
+            </header>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+              Manage organization, users, permissions, workflows, and view full audit logs.
+            </p>
+          </article>
+
+          <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Finance Manager</h2>
+              <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">2 members</span>
+            </header>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+              View invoices and reconciliation, review exceptions, approve or reject matches, and download reports.
+            </p>
+          </article>
+
+          <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Employee</h2>
+              <span class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">2 members</span>
+            </header>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+              Upload documents, view assigned invoices, track processing status, and submit corrections.
+            </p>
+          </article>
+        </section>
+
+        <!-- Team Members Toolbar & Table -->
+        <section aria-label="Team Members" class="flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div>
+              <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Team Members</h2>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Control workspace access and approval authority across your organization</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <select id="role-filter" aria-label="Filter by role" class="rounded bg-surface-container border border-outline-variant px-3 py-2 font-label text-label-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+                <option value="all">All Roles</option>
+                <option value="Admin">Admin</option>
+                <option value="Finance Manager">Finance Manager</option>
+                <option value="Employee">Employee</option>
+              </select>
+
+              <button type="button" id="invite-user-btn" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2 rounded bg-primary text-on-primary hover:bg-primary/90 transition-colors duration-state-change whitespace-nowrap">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Invite User</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Invite User Inline Panel (Hidden until clicked) -->
+          <form id="invite-panel" class="hidden bg-surface-container border border-outline-variant rounded-md p-gutter-md grid grid-cols-1 md:grid-cols-4 gap-gutter-md items-end">
+            <div class="flex flex-col gap-1">
+              <label for="invite-email" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Work Email</label>
+              <input id="invite-email" type="email" required placeholder="colleague@company.com" class="rounded bg-surface-container-low border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary">
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="invite-role" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Assigned Role</label>
+              <select id="invite-role" class="rounded bg-surface-container-low border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+                <option value="Finance Manager">Finance Manager</option>
+                <option value="Employee">Employee</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-gutter-sm md:col-span-2">
+              <button type="submit" class="px-gutter-md py-2 rounded bg-primary text-on-primary hover:bg-primary/90 font-label text-label-lg" data-design-text-token="label-lg">Send Invite</button>
+              <button type="button" id="cancel-invite" class="px-gutter-md py-2 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-lg" data-design-text-token="label-lg">Cancel</button>
+            </div>
+          </form>
+
+          <!-- COMPONENT: table-standard -->
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="bg-surface-container border border-outline-variant rounded-md overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-container-low border-b border-outline-variant">
+                  <tr>
+                    <th scope="col" class="py-3 px-gutter-md font-label text-label-md text-on-surface-variant whitespace-nowrap">
+                      <span data-design-text-token="label-md">Member</span>
+                    </th>
+                    <th scope="col" class="py-3 px-gutter-md font-label text-label-md text-on-surface-variant whitespace-nowrap">
+                      <span data-design-text-token="label-md">Role</span>
+                    </th>
+                    <th scope="col" class="py-3 px-gutter-md font-label text-label-md text-on-surface-variant whitespace-nowrap">
+                      <span data-design-text-token="label-md">Status</span>
+                    </th>
+                    <th scope="col" class="py-3 px-gutter-md font-label text-label-md text-on-surface-variant whitespace-nowrap">
+                      <span data-design-text-token="label-md">Last Active</span>
+                    </th>
+                    <th scope="col" class="py-3 px-gutter-md font-label text-label-md text-on-surface-variant text-right whitespace-nowrap">
+                      <span data-design-text-token="label-md">Action</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="users-tbody" class="divide-y divide-outline-variant">
+                  <tr data-role="Admin" class="hover:bg-surface-container-high/50 transition-colors duration-state-change">
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <div class="flex items-center gap-gutter-sm">
+                        <div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label text-label-md shrink-0">MV</div>
+                        <div class="flex flex-col">
+                          <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Marcus Vance</span>
+                          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">marcus.vance@northstarops.io</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Admin</span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container whitespace-nowrap">
+                        <span class="w-1.5 h-1.5 rounded-full bg-secondary" aria-hidden="true"></span>
+                        <span class="font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md font-body text-body-md text-on-surface-variant tabular-nums whitespace-nowrap">
+                      <span data-design-text-token="body-md">Nov 28, 2026</span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="font-label text-label-md text-on-primary-container hover:underline whitespace-nowrap" data-design-text-token="label-md">Edit Role</button>
+                    </td>
+                  </tr>
+
+                  <tr data-role="Finance Manager" class="hover:bg-surface-container-high/50 transition-colors duration-state-change">
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <div class="flex items-center gap-gutter-sm">
+                        <div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label text-label-md shrink-0">EC</div>
+                        <div class="flex flex-col">
+                          <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Elena Chen</span>
+                          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">elena.chen@northstarops.io</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Finance Manager</span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container whitespace-nowrap">
+                        <span class="w-1.5 h-1.5 rounded-full bg-secondary" aria-hidden="true"></span>
+                        <span class="font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md font-body text-body-md text-on-surface-variant tabular-nums whitespace-nowrap">
+                      <span data-design-text-token="body-md">Nov 28, 2026</span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="font-label text-label-md text-on-primary-container hover:underline whitespace-nowrap" data-design-text-token="label-md">Edit Role</button>
+                    </td>
+                  </tr>
+
+                  <tr data-role="Finance Manager" class="hover:bg-surface-container-high/50 transition-colors duration-state-change">
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <div class="flex items-center gap-gutter-sm">
+                        <div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label text-label-md shrink-0">PN</div>
+                        <div class="flex flex-col">
+                          <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Priya Nair</span>
+                          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">priya.nair@northstarops.io</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Finance Manager</span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container whitespace-nowrap">
+                        <span class="w-1.5 h-1.5 rounded-full bg-secondary" aria-hidden="true"></span>
+                        <span class="font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md font-body text-body-md text-on-surface-variant tabular-nums whitespace-nowrap">
+                      <span data-design-text-token="body-md">Nov 27, 2026</span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="font-label text-label-md text-on-primary-container hover:underline whitespace-nowrap" data-design-text-token="label-md">Edit Role</button>
+                    </td>
+                  </tr>
+
+                  <tr data-role="Employee" class="hover:bg-surface-container-high/50 transition-colors duration-state-change">
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <div class="flex items-center gap-gutter-sm">
+                        <div class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center font-label text-label-md shrink-0">DK</div>
+                        <div class="flex flex-col">
+                          <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">David Kim</span>
+                          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">david.kim@northstarops.io</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Employee</span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container whitespace-nowrap">
+                        <span class="w-1.5 h-1.5 rounded-full bg-secondary" aria-hidden="true"></span>
+                        <span class="font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md font-body text-body-md text-on-surface-variant tabular-nums whitespace-nowrap">
+                      <span data-design-text-token="body-md">Nov 26, 2026</span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="font-label text-label-md text-on-primary-container hover:underline whitespace-nowrap" data-design-text-token="label-md">Edit Role</button>
+                    </td>
+                  </tr>
+
+                  <tr data-role="Employee" class="hover:bg-surface-container-high/50 transition-colors duration-state-change">
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <div class="flex items-center gap-gutter-sm">
+                        <div class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center font-label text-label-md shrink-0">SJ</div>
+                        <div class="flex flex-col">
+                          <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Sarah Jenkins</span>
+                          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">sarah.jenkins@northstarops.io</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Employee</span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md whitespace-nowrap">
+                      <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container whitespace-nowrap">
+                        <span class="w-1.5 h-1.5 rounded-full bg-warning" aria-hidden="true"></span>
+                        <span class="font-label text-label-sm" data-design-text-token="label-sm">Invited</span>
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md font-body text-body-md text-on-surface-variant tabular-nums whitespace-nowrap">
+                      <span data-design-text-token="body-md">Pending</span>
+                    </td>
+                    <td class="py-3.5 px-gutter-md text-right whitespace-nowrap">
+                      <button type="button" class="font-label text-label-md text-on-primary-container hover:underline whitespace-nowrap" data-design-text-token="label-md">Resend</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    const sidebarToggle = document.getElementById('sidebar-toggle');
+    const sidebar = document.getElementById('dashboard-sidebar');
+    if (sidebarToggle && sidebar) {
+      sidebarToggle.addEventListener('click', () => {
+        sidebar.classList.toggle('hidden');
+        sidebar.classList.toggle('flex');
+        sidebar.classList.toggle('fixed');
+        sidebar.classList.toggle('inset-y-0');
+        sidebar.classList.toggle('left-0');
+        sidebar.classList.toggle('z-40');
+        sidebar.classList.toggle('w-64');
+      });
+    }
+
+    const roleFilter = document.getElementById('role-filter');
+    const rows = document.querySelectorAll('#users-tbody tr');
+    if (roleFilter) {
+      roleFilter.addEventListener('change', () => {
+        const val = roleFilter.value;
+        rows.forEach((row) => {
+          row.classList.toggle('hidden', val !== 'all' && row.dataset.role !== val);
+        });
+      });
+    }
+
+    const inviteBtn = document.getElementById('invite-user-btn');
+    const invitePanel = document.getElementById('invite-panel');
+    const cancelInvite = document.getElementById('cancel-invite');
+    if (inviteBtn && invitePanel && cancelInvite) {
+      inviteBtn.addEventListener('click', () => {
+        invitePanel.classList.toggle('hidden');
+        invitePanel.classList.toggle('grid');
+      });
+      cancelInvite.addEventListener('click', () => {
+        invitePanel.classList.add('hidden');
+        invitePanel.classList.remove('grid');
+      });
+      invitePanel.addEventListener('submit', (e) => {
+        e.preventDefault();
+        invitePanel.classList.add('hidden');
+        invitePanel.classList.remove('grid');
+      });
+    }
+  </script>
+
+
+</body></html>

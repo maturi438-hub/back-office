@@ -1,0 +1,534 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BackOffice AI — Intelligent Back-Office Automation Platform</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="0258d2b5895b9e10===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#635BFF',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#24215E',
+        'on-primary-container': '#E2DFFF',
+        'secondary': '#22C55E',
+        'on-secondary': '#052E16',
+        'secondary-container': '#0E3B22',
+        'on-secondary-container': '#BBF7D0',
+        'surface': '#0B1120',
+        'on-surface': '#F8FAFC',
+        'on-surface-variant': '#94A3B8',
+        'surface-container-low': '#111827',
+        'surface-container': '#172033',
+        'surface-container-high': '#1E293B',
+        'outline': '#475569',
+        'outline-variant': '#263248',
+        'warning': '#F59E0B',
+        'on-warning': '#451A03',
+        'warning-container': '#3B2808',
+        'on-warning-container': '#FDE68A',
+        'error': '#EF4444',
+        'on-error': '#1C1C1C',
+        'error-container': '#3F1518',
+        'on-error-container': '#FECACA',
+        'white': '#FFFFFF',
+        'on-white': '#0B1120',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '48px',
+        'section-lg': '80px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '48px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-surface text-on-surface">
+
+    <!-- Sticky Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-surface/95 border-b border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-16 flex items-center justify-between gap-gutter-lg">
+        <!-- Logo -->
+        <a href="#home" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+          <div class="w-8 h-8 rounded bg-primary flex items-center justify-center text-on-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">layers</span>
+          </div>
+          <span class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">BackOffice AI</span>
+        </a>
+
+        <!-- Desktop Navigation -->
+        <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-gutter-lg">
+          <a href="#home" class="font-label text-label-lg text-on-surface hover:text-on-primary-container transition-colors duration-state-change" data-design-text-token="label-lg">Home</a>
+          <a href="#features" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change" data-design-text-token="label-lg">Features</a>
+          <a href="#solutions" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change" data-design-text-token="label-lg">Solutions</a>
+          <a href="#how-it-works" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change" data-design-text-token="label-lg">How It Works</a>
+          <a href="#pricing" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change" data-design-text-token="label-lg">Pricing</a>
+          <a href="#about" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change" data-design-text-token="label-lg">About</a>
+        </nav>
+
+        <!-- Auth & Primary CTA -->
+        <div class="flex items-center gap-gutter-sm">
+          <a href="../dashboard-overview/DashboardOverview.html" class="hidden sm:inline-flex items-center justify-center px-gutter-sm py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Login</span>
+          </a>
+          <!-- COMPONENT: button-primary -->
+          <a href="../dashboard-overview/DashboardOverview.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-primary text-on-primary hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Get Started</span>
+          </a>
+          <button type="button" id="mobile-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Navigation Drawer -->
+      <div id="mobile-menu" class="hidden lg:hidden border-t border-outline-variant bg-surface-container-low px-gutter-md py-gutter-md">
+        <nav class="flex flex-col gap-gutter-sm">
+          <a href="#home" class="py-2 font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Home</a>
+          <a href="#features" class="py-2 font-label text-label-lg text-on-surface-variant" data-design-text-token="label-lg">Features</a>
+          <a href="#solutions" class="py-2 font-label text-label-lg text-on-surface-variant" data-design-text-token="label-lg">Solutions</a>
+          <a href="#how-it-works" class="py-2 font-label text-label-lg text-on-surface-variant" data-design-text-token="label-lg">How It Works</a>
+          <a href="#pricing" class="py-2 font-label text-label-lg text-on-surface-variant" data-design-text-token="label-lg">Pricing</a>
+          <a href="#about" class="py-2 font-label text-label-lg text-on-surface-variant" data-design-text-token="label-lg">About</a>
+          <a href="../dashboard-overview/DashboardOverview.html" class="py-2 font-label text-label-lg text-on-primary-container" data-design-text-token="label-lg">Login</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="home" class="flex-1">
+      <!-- Hero Section -->
+      <section class="py-section-sm md:py-section-lg border-b border-outline-variant">
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-7 flex flex-col gap-gutter-lg">
+            <div class="inline-flex items-center gap-gutter-sm self-start px-3 py-1 rounded-full bg-surface-container border border-outline-variant">
+              <span class="w-2 h-2 rounded-full bg-secondary" aria-hidden="true"></span>
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">AI Invoice Processing &amp; Reconciliation</span>
+            </div>
+
+            <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance" data-design-text-token="display-lg">
+              Automate Your Back Office. Focus on Growing Your Business.
+            </h1>
+
+            <p class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty" data-design-text-token="body-lg">
+              BackOffice AI transforms repetitive business operations into intelligent workflows using AI-powered document processing, reconciliation, and automation.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+              <!-- COMPONENT: button-primary -->
+              <a href="../dashboard-overview/DashboardOverview.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-primary text-on-primary hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Get Started</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              </a>
+
+              <!-- COMPONENT: button-secondary -->
+              <a href="#features" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Explore Platform</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- AI Document Processing Illustration -->
+          <div class="lg:col-span-5">
+            <div class="bg-surface-container border border-outline-variant rounded-lg p-gutter-sm shadow-2xl">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrD9PRjuFiMu92ItPsF58yyFgO2S0ugY_rr2PUO0cJ3hCKhG7aWCMN_cHZTl5UGHbCZ7dET8D46YvbgtwyS8IUc3MxNBK3m_HgM8FxYj_nxuexoywWDUtmRlbzYjKWjD-3kICvRVzy6rd4wiNxa7OpSlGhKa6LwmiZxRyuXgLVLmNYtZDtGZtwSd8he25hQa--a1gC_LzM6odKdyfsmj21zhKSyLvjeJ9U4XXUcsZn6LJdFFcj7vX2AliQhdYA" alt="AI document processing pipeline transforming PDF invoices into structured financial ledger entries" class="w-full h-auto rounded-md object-cover aspect-video" data-stitch-original-src="649adcdeba127ac5===../../images/ai_doc_processing.jpg">
+              <div class="px-gutter-sm py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
+                <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">OCR + LLM Extraction</span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container whitespace-nowrap">
+                  <span class="w-1.5 h-1.5 rounded-full bg-secondary" aria-hidden="true"></span>
+                  <span class="font-label text-label-sm" data-design-text-token="label-sm">Verified</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hero Live Dashboard Preview -->
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg mt-section-sm">
+          <div class="bg-surface-container-low border border-outline-variant rounded-lg overflow-hidden shadow-2xl">
+            <div class="px-gutter-lg py-gutter-md bg-surface-container border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[20px] text-on-primary-container" aria-hidden="true">analytics</span>
+                <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Reconciliation Overview</span>
+              </div>
+              <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">Sample Preview · Nov 2026</span>
+            </div>
+
+            <div class="p-gutter-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-gutter-md items-stretch">
+              <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Total Invoices Processed</span>
+                <p class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">14,820</p>
+                <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">+18.4% MoM</span>
+              </div>
+
+              <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Successful Matches</span>
+                <p class="font-headline text-headline-md text-secondary tabular-nums" data-design-text-token="headline-md">13,942</p>
+                <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">PO + Payment Verified</span>
+              </div>
+
+              <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Pending Reviews</span>
+                <p class="font-headline text-headline-md text-warning tabular-nums" data-design-text-token="headline-md">64</p>
+                <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Human Approval Queue</span>
+              </div>
+
+              <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Potential Duplicate Invoices</span>
+                <p class="font-headline text-headline-md text-error tabular-nums" data-design-text-token="headline-md">19</p>
+                <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">$42,180.00 Flagged</span>
+              </div>
+
+              <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Automation Rate</span>
+                <p class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">94.1%</p>
+                <span class="font-mono text-mono-sm text-on-primary-container tabular-nums" data-design-text-token="mono-sm">Straight-Through</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features Section -->
+      <section id="features" class="py-section-lg bg-surface-container-low border-b border-outline-variant">
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg">
+          <div class="max-w-2xl mb-gutter-xl">
+            <h2 class="font-display text-display-md-mobile md:text-display-md text-on-surface mb-gutter-sm" data-design-text-token="display-md">
+              Built for Financial Accuracy and Audit Control
+            </h2>
+            <p class="font-body text-body-lg text-on-surface-variant text-pretty" data-design-text-token="body-lg">
+              Every module pairs structured AI extraction with deterministic validation and mandatory human sign-off on exceptions.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+            <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md h-full">
+              <div class="w-10 h-10 rounded bg-primary-container text-on-primary-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">document_scanner</span>
+              </div>
+              <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">AI Invoice Extraction</h3>
+              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                Extract invoice number, vendor, date, subtotal, GST, and total amount from PDF documents with confidence scoring.
+              </p>
+            </article>
+
+            <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md h-full">
+              <div class="w-10 h-10 rounded bg-secondary-container text-on-secondary-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">fact_check</span>
+              </div>
+              <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Invoice Reconciliation</h3>
+              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                Compare extracted invoices against purchase orders and payment records across CSV, Excel, and ERP exports.
+              </p>
+            </article>
+
+            <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md h-full">
+              <div class="w-10 h-10 rounded bg-error-container text-on-error-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">content_copy</span>
+              </div>
+              <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Duplicate Detection</h3>
+              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                Identify duplicate invoices and suspicious repeated vendor entries before funds leave your accounts.
+              </p>
+            </article>
+
+            <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md h-full">
+              <div class="w-10 h-10 rounded bg-warning-container text-on-warning-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">warning</span>
+              </div>
+              <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Exception Management</h3>
+              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                Highlight missing information, amount mismatches, and unmatched records in a prioritized review queue.
+              </p>
+            </article>
+
+            <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md h-full">
+              <div class="w-10 h-10 rounded bg-primary-container text-on-primary-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">verified_user</span>
+              </div>
+              <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Human Approval Workflow</h3>
+              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                Route uncertain transactions to finance managers for manual review, commentary, and full audit trail logging.
+              </p>
+            </article>
+
+            <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md h-full">
+              <div class="w-10 h-10 rounded bg-secondary-container text-on-secondary-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">download</span>
+              </div>
+              <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Automated Reporting</h3>
+              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                Generate audit-ready downloadable Excel and CSV reconciliation reports segmented by vendor, status, and period.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- How It Works Section (5-Step Workflow) -->
+      <section id="how-it-works" class="py-section-lg border-b border-outline-variant">
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg">
+          <div class="max-w-2xl mb-gutter-xl">
+            <h2 class="font-display text-display-md-mobile md:text-display-md text-on-surface mb-gutter-sm" data-design-text-token="display-md">
+              Five Steps from Raw PDF to Reconciled Ledger
+            </h2>
+            <p class="font-body text-body-lg text-on-surface-variant" data-design-text-token="body-lg">
+              A transparent, deterministic pipeline designed for finance teams that require full traceability.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-5 gap-gutter-md items-stretch">
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm h-full">
+              <span class="font-mono text-mono-sm text-on-primary-container" data-design-text-token="mono-sm">STEP 1</span>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Upload Docs</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Drop batch PDF invoices, PO spreadsheets, and payment ledgers.</p>
+            </div>
+
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm h-full">
+              <span class="font-mono text-mono-sm text-on-primary-container" data-design-text-token="mono-sm">STEP 2</span>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">AI Extraction</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Structured JSON extraction captures line totals, GST, and vendor IDs.</p>
+            </div>
+
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm h-full">
+              <span class="font-mono text-mono-sm text-on-primary-container" data-design-text-token="mono-sm">STEP 3</span>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">PO Matching</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Cross-reference invoices against PO numbers and settled payments.</p>
+            </div>
+
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm h-full">
+              <span class="font-mono text-mono-sm text-on-primary-container" data-design-text-token="mono-sm">STEP 4</span>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Flag Exceptions</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Flag duplicates, missing POs, and amount variances automatically.</p>
+            </div>
+
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm h-full">
+              <span class="font-mono text-mono-sm text-on-primary-container" data-design-text-token="mono-sm">STEP 5</span>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Human Approval</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Export Excel/CSV summaries and route exceptions to reviewers.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Solutions & Pricing Summary -->
+      <section id="solutions" class="py-section-lg bg-surface-container-low border-b border-outline-variant">
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+          <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+            <h2 class="font-display text-display-md-mobile md:text-display-md text-on-surface" data-design-text-token="display-md">
+              Built for Every Finance &amp; Operations Team
+            </h2>
+            <p class="font-body text-body-lg text-on-surface-variant" data-design-text-token="body-lg">
+              Starting with AP and invoice reconciliation, and engineered to expand into insurance claims processing and lease abstraction.
+            </p>
+            <div class="pt-gutter-sm">
+              <a href="../dashboard-overview/DashboardOverview.html" class="inline-flex items-center gap-gutter-sm font-label text-label-lg text-on-primary-container hover:underline" data-design-text-token="label-lg">
+                <span>Open Interactive Dashboard</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md">
+              <h3 class="font-title text-title-md text-on-surface mb-gutter-xs" data-design-text-token="title-md">Small &amp; Medium Businesses</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Eliminate manual spreadsheet entry and catch duplicate vendor billing early.</p>
+            </div>
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md">
+              <h3 class="font-title text-title-md text-on-surface mb-gutter-xs" data-design-text-token="title-md">Finance &amp; Accounting Teams</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Close month-end faster with automated three-way PO and payment matching.</p>
+            </div>
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md">
+              <h3 class="font-title text-title-md text-on-surface mb-gutter-xs" data-design-text-token="title-md">Accounts Payable &amp; Firms</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Process multi-client invoice batches with role-based reviewer sign-off.</p>
+            </div>
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md">
+              <h3 class="font-title text-title-md text-on-surface mb-gutter-xs" data-design-text-token="title-md">Enterprise Operations</h3>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Enforce audit logs, custom approval thresholds, and API integrations.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pricing Preview -->
+      <section id="pricing" class="py-section-lg border-b border-outline-variant">
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg">
+          <div class="text-center max-w-2xl mx-auto mb-gutter-xl">
+            <h2 class="font-display text-display-md-mobile md:text-display-md text-on-surface mb-gutter-sm" data-design-text-token="display-md">
+              Transparent Plans for Growing Operations
+            </h2>
+            <p class="font-body text-body-lg text-on-surface-variant" data-design-text-token="body-lg">
+              Start with core invoice extraction or scale to enterprise-wide reconciliation workflows.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+            <!-- Starter -->
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full">
+              <div class="flex flex-col gap-gutter-md">
+                <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Starter</h3>
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">$149</span>
+                  <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">/ month</span>
+                </div>
+                <ul class="flex flex-col gap-gutter-sm font-body text-body-md text-on-surface-variant">
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>Basic invoice processing</span></li>
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>Document upload (up to 500/mo)</span></li>
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>Basic reconciliation</span></li>
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>CSV reports</span></li>
+                </ul>
+              </div>
+              <a href="../dashboard-overview/DashboardOverview.html" class="inline-flex items-center justify-center w-full py-2.5 rounded bg-surface-container-high border border-outline-variant text-on-surface hover:border-outline transition-colors duration-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Start with Starter</span>
+              </a>
+            </div>
+
+            <!-- Professional -->
+            <div class="bg-surface-container border-2 border-primary rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full">
+              <div class="flex flex-col gap-gutter-md">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Professional</h3>
+                  <span class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Most Popular</span>
+                </div>
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">$399</span>
+                  <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">/ month</span>
+                </div>
+                <ul class="flex flex-col gap-gutter-sm font-body text-body-md text-on-surface-variant">
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>Advanced AI extraction</span></li>
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>PO and payment matching</span></li>
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>Duplicate detection</span></li>
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>Exception management &amp; Excel reports</span></li>
+                </ul>
+              </div>
+              <a href="../dashboard-overview/DashboardOverview.html" class="inline-flex items-center justify-center w-full py-2.5 rounded bg-primary text-on-primary hover:bg-primary/90 transition-colors duration-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Get Started</span>
+              </a>
+            </div>
+
+            <!-- Enterprise -->
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full">
+              <div class="flex flex-col gap-gutter-md">
+                <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Enterprise</h3>
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Custom</span>
+                </div>
+                <ul class="flex flex-col gap-gutter-sm font-body text-body-md text-on-surface-variant">
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>Custom workflows &amp; volume</span></li>
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>Multiple users &amp; RBAC permissions</span></li>
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>ERP &amp; API integrations</span></li>
+                  <li class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">check</span><span>Dedicated support &amp; SLA</span></li>
+                </ul>
+              </div>
+              <a href="#about" class="inline-flex items-center justify-center w-full py-2.5 rounded bg-surface-container-high border border-outline-variant text-on-surface hover:border-outline transition-colors duration-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Contact Sales</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer / About Anchor -->
+    <footer id="about" class="bg-surface-container-low py-section-sm">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-gutter-lg">
+        <div class="max-w-md flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <div class="w-6 h-6 rounded bg-primary flex items-center justify-center text-on-primary">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">layers</span>
+            </div>
+            <span class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">BackOffice AI</span>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+            Our mission is to make business operations faster, smarter, and more reliable through practical AI automation.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-gutter-lg font-label text-label-md text-on-surface-variant">
+          <a href="#features" class="hover:text-on-surface">Features</a>
+          <a href="#solutions" class="hover:text-on-surface">Solutions</a>
+          <a href="#how-it-works" class="hover:text-on-surface">How It Works</a>
+          <a href="#pricing" class="hover:text-on-surface">Pricing</a>
+          <a href="../dashboard-overview/DashboardOverview.html" class="text-on-primary-container hover:underline">Dashboard Login</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    const menuBtn = document.getElementById('mobile-menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    if (menuBtn && mobileMenu) {
+      menuBtn.addEventListener('click', () => {
+        const isHidden = mobileMenu.classList.contains('hidden');
+        mobileMenu.classList.toggle('hidden');
+        menuBtn.setAttribute('aria-expanded', String(isHidden));
+      });
+    }
+  </script>
+
+
+</body></html>

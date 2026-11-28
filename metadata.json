@@ -1,0 +1,6 @@
+{
+  "name": "BackOffice AI",
+  "description": "Intelligent back-office automation platform for AI invoice extraction, three-way PO reconciliation, duplicate detection, and exception management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

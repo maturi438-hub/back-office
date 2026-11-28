@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #635BFF;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #24215E;
+  --color-on-primary-container: #E2DFFF;
+
+  --color-secondary: #22C55E;
+  --color-on-secondary: #052E16;
+  --color-secondary-container: #0E3B22;
+  --color-on-secondary-container: #BBF7D0;
+
+  --color-surface: #0B1120;
+  --color-on-surface: #F8FAFC;
+  --color-on-surface-variant: #94A3B8;
+  --color-surface-container-low: #111827;
+  --color-surface-container: #172033;
+  --color-surface-container-high: #1E293B;
+
+  --color-outline: #475569;
+  --color-outline-variant: #263248;
+
+  --color-warning: #F59E0B;
+  --color-on-warning: #451A03;
+  --color-warning-container: #3B2808;
+  --color-on-warning-container: #FDE68A;
+
+  --color-error: #EF4444;
+  --color-on-error: #1C1C1C;
+  --color-error-container: #3F1518;
+  --color-on-error-container: #FECACA;
+
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section-sm: 48px;
+  --spacing-section-lg: 80px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
