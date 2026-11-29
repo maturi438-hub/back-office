@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import type {
   AuditLogEntry,
+  EmailNotificationRecord,
   Invoice,
   PaymentRecord,
   PurchaseOrder,
@@ -12,6 +13,7 @@ import type {
 import {
   INITIAL_AUDIT_LOGS,
   INITIAL_INVOICES,
+  INITIAL_NOTIFICATIONS,
   INITIAL_PAYMENTS,
   INITIAL_PURCHASE_ORDERS,
   INITIAL_SETTINGS,
@@ -38,6 +40,7 @@ export interface WorkspaceSnapshot {
   payments: PaymentRecord[];
   members: TeamMember[];
   auditLogs: AuditLogEntry[];
+  notifications: EmailNotificationRecord[];
   settings: WorkspaceSettings;
 }
 
@@ -57,6 +60,7 @@ function createInitialDb(): DatabaseState {
     payments: clone(INITIAL_PAYMENTS),
     members: clone(INITIAL_TEAM_MEMBERS),
     auditLogs: clone(INITIAL_AUDIT_LOGS),
+    notifications: clone(INITIAL_NOTIFICATIONS),
     settings: clone(INITIAL_SETTINGS),
     credentials: {},
     salesInquiries: [],
@@ -102,6 +106,7 @@ async function ensureDbLoaded(): Promise<DatabaseState> {
         payments: Array.isArray(parsed.payments) ? parsed.payments : defaults.payments,
         members: Array.isArray(parsed.members) ? parsed.members : defaults.members,
         auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : defaults.auditLogs,
+        notifications: Array.isArray(parsed.notifications) ? parsed.notifications : defaults.notifications,
         settings: parsed.settings ? { ...defaults.settings, ...parsed.settings } : defaults.settings,
         credentials: parsed.credentials && typeof parsed.credentials === 'object' ? parsed.credentials : {},
         salesInquiries: Array.isArray(parsed.salesInquiries) ? parsed.salesInquiries : [],
@@ -144,6 +149,7 @@ export function toWorkspaceSnapshot(db: DatabaseState): WorkspaceSnapshot {
     payments: db.payments,
     members: db.members,
     auditLogs: db.auditLogs,
+    notifications: db.notifications,
     settings: db.settings,
   };
 }
@@ -156,6 +162,7 @@ export async function resetWorkspaceDatabase(): Promise<WorkspaceSnapshot> {
     db.payments = fresh.payments;
     db.members = fresh.members;
     db.auditLogs = fresh.auditLogs;
+    db.notifications = fresh.notifications;
     db.settings = fresh.settings;
     return toWorkspaceSnapshot(db);
   });

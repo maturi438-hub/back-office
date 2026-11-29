@@ -15,5 +15,5 @@ export const DIRTY_DOZEN_CASES = [
   { name: '09_unbounded_line_items_array', path: '/users/u1/invoices/inv-1', payload: { lineItemsCount: 30 }, expected: 'PERMISSION_DENIED' },
   { name: '10_immutable_owner_mutation', path: '/users/u1/invoices/inv-1', payload: { ownerUid: 'u2' }, expected: 'PERMISSION_DENIED' },
   { name: '11_terminal_duplicate_status_override', path: '/users/u1/invoices/inv-dup', payload: { status: 'Matched' }, expected: 'PERMISSION_DENIED' },
-  { name: '12_cross_tenant_pii_read', path: '/users/u2/private/info', actor: 'u1', expected: 'PERMISSION_DENIED' },
+  { name: '12_cross_tenant_pii_read', path: '/users/u2/notifications/notif-1', actor: 'u1', expected: 'PERMISSION_DENIED' },
 ] as const;

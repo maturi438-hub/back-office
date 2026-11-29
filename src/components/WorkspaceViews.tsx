@@ -18,6 +18,7 @@ import {
   LineItem,
   PaymentRecord,
   PurchaseOrder,
+  TeamMember,
   WorkspaceSettings,
 } from '../types';
 import { SAMPLE_INVOICE_PRESETS } from '../data/mockData';
@@ -58,8 +59,10 @@ export const InvoiceProcessingView: React.FC<{
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-surface-container border border-outline-variant rounded">
-            {(['all', 'Matched', 'Mismatch', 'Duplicate', 'Missing PO', 'Low OCR'] as const).map((tab) => (
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-surface-container border border-outline-variant rounded">
+            {(
+              ['all', 'Matched', 'Mismatch', 'Duplicate', 'Missing PO', 'Low OCR', 'Exception', 'Pending Reconciliation'] as const
+            ).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -866,6 +869,8 @@ export const ExceptionsView: React.FC<{
           <option value="Missing Purchase Order">Missing Purchase Order</option>
           <option value="Duplicate Invoice Number">Duplicate Invoice Number</option>
           <option value="Low OCR Confidence">Low OCR Confidence</option>
+          <option value="Manual Escalation">Manual Escalation</option>
+          <option value="Pending Reconciliation">Pending Reconciliation</option>
         </select>
       </div>
 
@@ -887,6 +892,12 @@ export const ExceptionsView: React.FC<{
                   <span className="font-mono text-sm font-semibold text-on-surface tabular-nums">{inv.invoiceNumber}</span>
                   <StatusBadge status={inv.status} />
                   <span className="text-xs text-on-surface-variant">{inv.vendor}</span>
+                  {inv.assignedManager && (
+                    <span className="text-xs text-on-primary-container font-medium">
+                      Mgr: {inv.assignedManager}
+                      {inv.assignedManagerEmail ? ` (${inv.assignedManagerEmail})` : ''}
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-on-surface-variant">
                   {inv.reviewerNote || 'Requires finance manager approval before payment release.'}
@@ -978,7 +989,7 @@ export const ReportsView: React.FC<{
       headers.push('Total Amount (INR)');
     }
     if (includeAuditNotes) {
-      headers.push('Exception Category', 'Reviewer Note', 'Resolved By');
+      headers.push('Exception Category', 'Reviewer Note', 'Resolved By', 'Assigned Manager', 'Manager Email');
     }
     if (includeLineItems) {
       headers.push('Line Items Summary');
@@ -1007,7 +1018,13 @@ export const ReportsView: React.FC<{
         row.push(inv.amount.toFixed(2));
       }
       if (includeAuditNotes) {
-        row.push(inv.exceptionCategory || '', inv.reviewerNote || '', inv.resolvedBy || '');
+        row.push(
+          inv.exceptionCategory || '',
+          inv.reviewerNote || '',
+          inv.resolvedBy || '',
+          inv.assignedManager || '',
+          inv.assignedManagerEmail || '',
+        );
       }
       if (includeLineItems) {
         const summary = inv.lineItems
@@ -1139,6 +1156,8 @@ export const ReportsView: React.FC<{
               <option value="Duplicate">Duplicate</option>
               <option value="Missing PO">Missing PO</option>
               <option value="Low OCR">Low OCR</option>
+              <option value="Exception">Exception</option>
+              <option value="Pending Reconciliation">Pending Reconciliation</option>
             </select>
           </div>
 
@@ -1335,11 +1354,16 @@ export const ReportsView: React.FC<{
 /* 8. Settings View */
 export const SettingsView: React.FC<{
   settings: WorkspaceSettings;
+  members?: TeamMember[];
   onSaveSettings: (updated: WorkspaceSettings) => void;
   onResetDemoData: () => void;
-}> = ({ settings, onSaveSettings, onResetDemoData }) => {
+}> = ({ settings, members = [], onSaveSettings, onResetDemoData }) => {
   const [form, setForm] = useState<WorkspaceSettings>(settings);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    setForm(settings);
+  }, [settings]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1348,12 +1372,24 @@ export const SettingsView: React.FC<{
     setTimeout(() => setSavedNotice(false), 3000);
   };
 
+  const handleSelectDefaultMember = (email: string) => {
+    if (!email) return;
+    const match = members.find((m) => m.email.toLowerCase() === email.toLowerCase());
+    if (match) {
+      setForm((prev) => ({
+        ...prev,
+        defaultAccountManagerName: match.name,
+        defaultAccountManagerEmail: match.email,
+      }));
+    }
+  };
+
   return (
     <div className="max-w-2xl flex flex-col gap-6">
       <div>
         <h2 className="text-lg font-semibold text-on-surface">Workspace &amp; Automation Controls</h2>
         <p className="text-[13px] text-on-surface-variant">
-          Configure three-way match tolerance, duplicate prevention, and approval routing thresholds
+          Configure three-way match tolerance, duplicate prevention, and automated escalation email routing
         </p>
       </div>
 
@@ -1417,10 +1453,86 @@ export const SettingsView: React.FC<{
           />
         </div>
 
+        {/* Automated Escalation Emails */}
+        <div className="flex flex-col gap-4 pb-2 border-b border-outline-variant">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <span className="text-sm font-medium text-on-surface block">Automated Account Manager Escalation Emails</span>
+              <span className="text-xs text-on-surface-variant">
+                Prepare a summary email alert whenever an invoice changes to Exception or Pending Reconciliation
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              aria-label="Enable automated exception summary emails"
+              checked={form.autoNotifyOnException ?? true}
+              onChange={(e) => setForm({ ...form, autoNotifyOnException: e.target.checked })}
+              className="w-4 h-4 accent-primary cursor-pointer"
+            />
+          </div>
+
+          {members.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="default-mgr-preset" className="text-xs font-medium text-on-surface">
+                Quick-Fill from Team Directory
+              </label>
+              <select
+                id="default-mgr-preset"
+                value={
+                  members.some(
+                    (m) => m.email.toLowerCase() === (form.defaultAccountManagerEmail || '').toLowerCase(),
+                  )
+                    ? form.defaultAccountManagerEmail
+                    : ''
+                }
+                onChange={(e) => handleSelectDefaultMember(e.target.value)}
+                className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="">Select team member preset...</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.email}>
+                    {m.name} ({m.role}) — {m.email}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="default-mgr-name" className="text-xs font-medium text-on-surface">
+                Default Account Manager Name
+              </label>
+              <input
+                id="default-mgr-name"
+                type="text"
+                value={form.defaultAccountManagerName || ''}
+                onChange={(e) => setForm({ ...form, defaultAccountManagerName: e.target.value })}
+                placeholder="Priya Nair"
+                className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="default-mgr-email" className="text-xs font-medium text-on-surface">
+                Default Account Manager Email
+              </label>
+              <input
+                id="default-mgr-email"
+                type="email"
+                value={form.defaultAccountManagerEmail || ''}
+                onChange={(e) => setForm({ ...form, defaultAccountManagerEmail: e.target.value })}
+                placeholder="priya.nair@northstarops.io"
+                className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
         {savedNotice && (
           <div className="rounded bg-secondary-container px-3 py-2 text-xs text-on-secondary-container flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-secondary" />
-            <span>Automation thresholds updated.</span>
+            <span>Automation thresholds and notification routing updated.</span>
           </div>
         )}
 

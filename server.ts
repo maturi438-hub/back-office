@@ -2,14 +2,19 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import nodemailer from 'nodemailer';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type {
   AuditActionType,
   AuditLogEntry,
+  EmailNotificationRecord,
   ExceptionCategory,
   Invoice,
   InvoiceStatus,
   MemberStatus,
+  NotificationDeliveryChannel,
+  NotificationDeliveryStatus,
+  NotificationTriggerStatus,
   PurchaseOrder,
   SessionUser,
   TeamMember,
@@ -44,7 +49,15 @@ const PORT = 3000;
 
 app.use(express.json({ limit: '15mb' }));
 
-const VALID_INVOICE_STATUSES: InvoiceStatus[] = ['Matched', 'Mismatch', 'Duplicate', 'Missing PO', 'Low OCR'];
+const VALID_INVOICE_STATUSES: InvoiceStatus[] = [
+  'Matched',
+  'Mismatch',
+  'Duplicate',
+  'Missing PO',
+  'Low OCR',
+  'Exception',
+  'Pending Reconciliation',
+];
 const VALID_ROLES: UserRole[] = ['Admin', 'Finance Manager', 'Employee'];
 const VALID_MEMBER_STATUSES: MemberStatus[] = ['Active', 'Invited', 'Suspended'];
 
@@ -58,6 +71,138 @@ function deriveInitials(name: string): string {
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function stripHeaderControls(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
+function formatInrServer(amount: number): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+function isSmtpConfigured(): boolean {
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
+function resolveAccountManagerForInvoice(
+  invoice: Pick<Invoice, 'assignedManager' | 'assignedManagerEmail'>,
+  members: TeamMember[],
+  settings: WorkspaceSettings,
+): { name: string; email: string } {
+  if (invoice.assignedManagerEmail && isValidEmail(invoice.assignedManagerEmail.trim())) {
+    return {
+      name: (invoice.assignedManager || invoice.assignedManagerEmail.split('@')[0]).trim().slice(0, 120),
+      email: invoice.assignedManagerEmail.trim().toLowerCase().slice(0, 160),
+    };
+  }
+  if (settings.defaultAccountManagerEmail && isValidEmail(settings.defaultAccountManagerEmail.trim())) {
+    return {
+      name: (settings.defaultAccountManagerName || 'Account Manager').trim().slice(0, 120),
+      email: settings.defaultAccountManagerEmail.trim().toLowerCase().slice(0, 160),
+    };
+  }
+  const fallbackManager =
+    members.find((m) => m.status === 'Active' && (m.role === 'Finance Manager' || m.role === 'Admin')) || members[0];
+  return {
+    name: (fallbackManager?.name || 'Priya Nair').slice(0, 120),
+    email: (fallbackManager?.email || 'priya.nair@northstarops.io').toLowerCase().slice(0, 160),
+  };
+}
+
+function buildEscalationNotification(params: {
+  invoice: Invoice;
+  triggerStatus: NotificationTriggerStatus;
+  recipientName: string;
+  recipientEmail: string;
+  triggeredBy: string;
+  organizationName: string;
+}): EmailNotificationRecord {
+  const { invoice, triggerStatus, recipientName, recipientEmail, triggeredBy, organizationName } = params;
+  const varianceLine =
+    typeof invoice.poAmount === 'number'
+      ? `PO Reference: ${invoice.poNumber || 'None'} (Authorized: ${formatInrServer(invoice.poAmount)}, Variance: ${formatInrServer(invoice.amount - invoice.poAmount)})`
+      : `PO Reference: ${invoice.poNumber || 'Not Linked'}`;
+
+  const subject = stripHeaderControls(
+    `[BackOffice AI] ${triggerStatus} Alert: ${invoice.invoiceNumber} (${invoice.vendor} · ${formatInrServer(invoice.amount)})`,
+  ).slice(0, 240);
+
+  const summaryLines = [
+    `Hello ${recipientName},`,
+    '',
+    `An invoice in ${organizationName} has changed status to "${triggerStatus}" and requires your review.`,
+    '',
+    `Invoice Number: ${invoice.invoiceNumber}`,
+    `Vendor: ${invoice.vendor}`,
+    `Invoice Date: ${invoice.invoiceDate} · Due: ${invoice.dueDate}`,
+    `Total Amount: ${formatInrServer(invoice.amount)} (Subtotal: ${formatInrServer(invoice.subtotal)}, GST: ${formatInrServer(invoice.gst)})`,
+    varianceLine,
+    `OCR Confidence: ${invoice.ocrConfidence}%`,
+    `Triggered By: ${triggeredBy}`,
+    `Reviewer Note: ${invoice.reviewerNote || `Status updated to ${triggerStatus}.`}`,
+    '',
+    'Please review and resolve this item in the BackOffice AI Exception & Reconciliation ledger.',
+  ];
+
+  return {
+    id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    invoiceId: invoice.id,
+    invoiceNumber: invoice.invoiceNumber,
+    vendor: invoice.vendor,
+    amount: invoice.amount,
+    triggerStatus,
+    recipientName: stripHeaderControls(recipientName).slice(0, 120),
+    recipientEmail: stripHeaderControls(recipientEmail).toLowerCase().slice(0, 160),
+    subject,
+    summaryText: summaryLines.join('\n').slice(0, 4000),
+    deliveryChannel: isSmtpConfigured() ? 'smtp' : 'gmail',
+    deliveryStatus: 'Pending Confirmation',
+    triggeredBy: stripHeaderControls(triggeredBy).slice(0, 120),
+    createdAtLabel: formatAuditTimestamp(),
+  };
+}
+
+async function trySendSmtpNotification(
+  notification: EmailNotificationRecord,
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  if (!isSmtpConfigured()) {
+    return { ok: false, errorMessage: 'Server SMTP credentials are not configured.' };
+  }
+  const cleanRecipient = stripHeaderControls(notification.recipientEmail);
+  if (!isValidEmail(cleanRecipient)) {
+    return { ok: false, errorMessage: 'Invalid recipient email address.' };
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT) || 587,
+      secure: Number(process.env.SMTP_PORT) === 465,
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: stripHeaderControls(process.env.SMTP_FROM || process.env.SMTP_USER || 'alerts@backoffice.local'),
+      to: cleanRecipient,
+      subject: stripHeaderControls(notification.subject),
+      text: notification.summaryText,
+    });
+    return { ok: true };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      errorMessage: err instanceof Error ? err.message.slice(0, 500) : 'SMTP dispatch failed.',
+    };
+  }
 }
 
 function getAiClient(): GoogleGenAI | null {
@@ -687,6 +832,15 @@ app.post('/api/invoices', requireAuth, async (req: AuthenticatedRequest, res) =>
         }
       }
 
+      const manager = resolveAccountManagerForInvoice(
+        {
+          assignedManager: payload.assignedManager,
+          assignedManagerEmail: payload.assignedManagerEmail,
+        },
+        db.members,
+        db.settings,
+      );
+
       const newInvoice: Invoice = {
         id: `inv-${Date.now()}`,
         invoiceNumber: cleanNumber,
@@ -702,6 +856,8 @@ app.post('/api/invoices', requireAuth, async (req: AuthenticatedRequest, res) =>
         exceptionCategory,
         ocrConfidence,
         reviewerNote: reviewerNote || undefined,
+        assignedManager: manager.name,
+        assignedManagerEmail: manager.email,
         lineItems:
           Array.isArray(payload.lineItems) && payload.lineItems.length > 0
             ? payload.lineItems
@@ -808,18 +964,23 @@ app.patch(
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
-      const { status, poNumber, note } = req.body as {
+      const { status, poNumber, note, assignedManager, assignedManagerEmail } = req.body as {
         status?: InvoiceStatus;
         poNumber?: string;
         note?: string;
+        assignedManager?: string;
+        assignedManagerEmail?: string;
       };
 
       if (!status || !VALID_INVOICE_STATUSES.includes(status)) {
         return res.status(400).json({ error: 'Valid invoice status is required.' });
       }
+      if (assignedManagerEmail !== undefined && assignedManagerEmail.trim() && !isValidEmail(assignedManagerEmail.trim())) {
+        return res.status(400).json({ error: 'Assigned account manager email is invalid.' });
+      }
 
       const actor = req.sessionUser!;
-      const result = await updateDatabase((db) => {
+      const result = await updateDatabase(async (db) => {
         const idx = db.invoices.findIndex((inv) => inv.id === id);
         if (idx < 0) {
           return null;
@@ -827,6 +988,21 @@ app.patch(
         const existing = db.invoices[idx];
         const cleanPo = typeof poNumber === 'string' ? poNumber.trim() : existing.poNumber;
         const cleanNote = typeof note === 'string' ? note.trim() : existing.reviewerNote || '';
+
+        const manager = resolveAccountManagerForInvoice(
+          {
+            assignedManager:
+              typeof assignedManager === 'string' && assignedManager.trim()
+                ? assignedManager.trim()
+                : existing.assignedManager,
+            assignedManagerEmail:
+              typeof assignedManagerEmail === 'string' && assignedManagerEmail.trim()
+                ? assignedManagerEmail.trim()
+                : existing.assignedManagerEmail,
+          },
+          db.members,
+          db.settings,
+        );
 
         const action: AuditActionType =
           status === 'Duplicate'
@@ -837,18 +1013,26 @@ app.patch(
                 ? 'Status Changed'
                 : 'Note Updated';
 
+        const nextExceptionCategory: ExceptionCategory | undefined =
+          status === 'Matched'
+            ? undefined
+            : status === 'Duplicate'
+              ? 'Duplicate Invoice Number'
+              : status === 'Exception'
+                ? 'Manual Escalation'
+                : status === 'Pending Reconciliation'
+                  ? 'Pending Reconciliation'
+                  : existing.exceptionCategory;
+
         const updated: Invoice = {
           ...existing,
           status,
           poNumber: cleanPo,
           reviewerNote: cleanNote,
           resolvedBy: actor.name,
-          exceptionCategory:
-            status === 'Matched'
-              ? undefined
-              : status === 'Duplicate'
-                ? 'Duplicate Invoice Number'
-                : existing.exceptionCategory,
+          assignedManager: manager.name,
+          assignedManagerEmail: manager.email,
+          exceptionCategory: nextExceptionCategory,
         };
         db.invoices[idx] = updated;
 
@@ -868,7 +1052,39 @@ app.patch(
         };
         db.auditLogs.unshift(auditEntry);
 
-        return { invoice: updated, auditEntry };
+        let notification: EmailNotificationRecord | undefined;
+        const shouldNotify =
+          (status === 'Exception' || status === 'Pending Reconciliation') &&
+          existing.status !== status &&
+          db.settings.autoNotifyOnException !== false;
+
+        if (shouldNotify) {
+          notification = buildEscalationNotification({
+            invoice: updated,
+            triggerStatus: status,
+            recipientName: manager.name,
+            recipientEmail: manager.email,
+            triggeredBy: actor.name,
+            organizationName: db.settings.organizationName,
+          });
+
+          if (isSmtpConfigured()) {
+            const smtpRes = await trySendSmtpNotification(notification);
+            if (smtpRes.ok) {
+              notification.deliveryChannel = 'smtp';
+              notification.deliveryStatus = 'Sent';
+              notification.sentAtLabel = formatAuditTimestamp();
+            } else {
+              notification.deliveryChannel = 'gmail';
+              notification.deliveryStatus = 'Pending Confirmation';
+              notification.errorMessage = smtpRes.errorMessage;
+            }
+          }
+
+          db.notifications.unshift(notification);
+        }
+
+        return { invoice: updated, auditEntry, notification };
       });
 
       if (!result) {
@@ -878,6 +1094,118 @@ app.patch(
     } catch (err) {
       console.error('Resolve invoice error:', err);
       return res.status(500).json({ error: 'Failed to update invoice.' });
+    }
+  },
+);
+
+/* ---------- Automated Escalation Notification Endpoints ---------- */
+
+app.get('/api/notifications', requireAuth, async (_req, res) => {
+  try {
+    const db = await getDatabase();
+    return res.json({ notifications: db.notifications, smtpConfigured: isSmtpConfigured() });
+  } catch (err) {
+    console.error('List notifications error:', err);
+    return res.status(500).json({ error: 'Failed to load email notifications.' });
+  }
+});
+
+app.post(
+  '/api/notifications/:id/dispatch-smtp',
+  requireAuth,
+  requireRoles(['Admin', 'Finance Manager']),
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      const db = await getDatabase();
+      const target = db.notifications.find((n) => n.id === id);
+      if (!target) {
+        return res.status(404).json({ error: 'Notification record not found.' });
+      }
+      if (!isSmtpConfigured()) {
+        return res.status(400).json({
+          error: 'Server SMTP is not configured. Use "Send via Gmail" to deliver directly from your Workspace account.',
+        });
+      }
+
+      const smtpRes = await trySendSmtpNotification(target);
+      const updated = await updateDatabase((state) => {
+        const idx = state.notifications.findIndex((n) => n.id === id);
+        if (idx < 0) return null;
+        state.notifications[idx] = {
+          ...state.notifications[idx],
+          deliveryChannel: 'smtp',
+          deliveryStatus: smtpRes.ok ? 'Sent' : 'Failed',
+          sentAtLabel: smtpRes.ok ? formatAuditTimestamp() : state.notifications[idx].sentAtLabel,
+          errorMessage: smtpRes.ok ? undefined : smtpRes.errorMessage,
+        };
+        return state.notifications[idx];
+      });
+
+      if (!smtpRes.ok) {
+        return res.status(502).json({ error: smtpRes.errorMessage || 'SMTP dispatch failed.', notification: updated });
+      }
+      return res.json({ notification: updated });
+    } catch (err) {
+      console.error('Dispatch SMTP notification error:', err);
+      return res.status(500).json({ error: 'Failed to dispatch notification email.' });
+    }
+  },
+);
+
+app.patch(
+  '/api/notifications/:id',
+  requireAuth,
+  requireRoles(['Admin', 'Finance Manager']),
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { deliveryChannel, deliveryStatus, sentAtLabel, gmailMessageId, errorMessage, recipientName, recipientEmail } =
+        req.body as {
+          deliveryChannel?: NotificationDeliveryChannel;
+          deliveryStatus?: NotificationDeliveryStatus;
+          sentAtLabel?: string;
+          gmailMessageId?: string;
+          errorMessage?: string;
+          recipientName?: string;
+          recipientEmail?: string;
+        };
+
+      if (recipientEmail !== undefined && !isValidEmail(recipientEmail.trim())) {
+        return res.status(400).json({ error: 'Invalid recipient email address.' });
+      }
+
+      const validChannels: NotificationDeliveryChannel[] = ['gmail', 'smtp', 'in-app-queue'];
+      const validStatuses: NotificationDeliveryStatus[] = ['Sent', 'Pending Confirmation', 'Failed', 'Queued'];
+
+      const updated = await updateDatabase((db) => {
+        const idx = db.notifications.findIndex((n) => n.id === id);
+        if (idx < 0) return null;
+        const curr = db.notifications[idx];
+        db.notifications[idx] = {
+          ...curr,
+          ...(deliveryChannel && validChannels.includes(deliveryChannel) ? { deliveryChannel } : {}),
+          ...(deliveryStatus && validStatuses.includes(deliveryStatus) ? { deliveryStatus } : {}),
+          ...(typeof sentAtLabel === 'string' ? { sentAtLabel: sentAtLabel.slice(0, 64) } : {}),
+          ...(typeof gmailMessageId === 'string' ? { gmailMessageId: gmailMessageId.slice(0, 128) } : {}),
+          ...(typeof recipientName === 'string' && recipientName.trim()
+            ? { recipientName: stripHeaderControls(recipientName).slice(0, 120) }
+            : {}),
+          ...(typeof recipientEmail === 'string' && recipientEmail.trim()
+            ? { recipientEmail: stripHeaderControls(recipientEmail).toLowerCase().slice(0, 160) }
+            : {}),
+          errorMessage: errorMessage ? String(errorMessage).slice(0, 500) : undefined,
+        };
+        return db.notifications[idx];
+      });
+
+      if (!updated) {
+        return res.status(404).json({ error: 'Notification record not found.' });
+      }
+      return res.json({ notification: updated });
+    } catch (err) {
+      console.error('Update notification error:', err);
+      return res.status(500).json({ error: 'Failed to update notification record.' });
     }
   },
 );
@@ -1091,6 +1419,11 @@ app.put(
         return res.status(400).json({ error: 'Settings contain invalid thresholds or organization name.' });
       }
 
+      const defaultManagerEmail = (body.defaultAccountManagerEmail || '').trim().toLowerCase();
+      if (defaultManagerEmail && !isValidEmail(defaultManagerEmail)) {
+        return res.status(400).json({ error: 'Default account manager email must be a valid email address.' });
+      }
+
       const settings = await updateDatabase((db) => {
         db.settings = {
           organizationName,
@@ -1099,6 +1432,12 @@ app.put(
           duplicateCheckEnabled: Boolean(body.duplicateCheckEnabled),
           requireManagerSignOffAbove,
           exportFormat: body.exportFormat === 'excel-csv' ? 'excel-csv' : 'csv',
+          autoNotifyOnException: body.autoNotifyOnException !== undefined ? Boolean(body.autoNotifyOnException) : true,
+          defaultAccountManagerName: (body.defaultAccountManagerName || db.settings.defaultAccountManagerName || 'Priya Nair')
+            .trim()
+            .slice(0, 120),
+          defaultAccountManagerEmail:
+            defaultManagerEmail || db.settings.defaultAccountManagerEmail || 'priya.nair@northstarops.io',
         };
         return db.settings;
       });

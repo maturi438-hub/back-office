@@ -11,6 +11,7 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
   ScanLine,
   Search,
@@ -28,6 +29,7 @@ interface DashboardLayoutProps {
   onLogout: () => void;
   sessionUser: SessionUser;
   exceptionsCount: number;
+  pendingNotificationsCount?: number;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   children: React.ReactNode;
@@ -41,6 +43,7 @@ const TAB_TITLES: Record<DashboardTab, string> = {
   'purchase-orders': 'Purchase Orders',
   payments: 'Payments',
   exceptions: 'Exceptions',
+  notifications: 'Notifications',
   reports: 'Reports',
   'google-sheets': 'Google Sheets',
   'audit-log': 'Audit Log',
@@ -56,6 +59,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   onLogout,
   sessionUser,
   exceptionsCount,
+  pendingNotificationsCount = 0,
   searchQuery,
   onSearchChange,
   children,
@@ -70,6 +74,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     { id: 'purchase-orders', label: 'Purchase Orders', icon: <ShoppingBag className="w-[18px] h-[18px]" /> },
     { id: 'payments', label: 'Payments', icon: <CreditCard className="w-[18px] h-[18px]" /> },
     { id: 'exceptions', label: 'Exceptions', icon: <AlertTriangle className="w-[18px] h-[18px]" />, badge: exceptionsCount },
+    {
+      id: 'notifications',
+      label: 'Notifications',
+      icon: <Mail className="w-[18px] h-[18px]" />,
+      badge: pendingNotificationsCount > 0 ? pendingNotificationsCount : undefined,
+    },
     { id: 'reports', label: 'Reports', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
     { id: 'google-sheets', label: 'Google Sheets', icon: <FileSpreadsheet className="w-[18px] h-[18px]" /> },
     { id: 'audit-log', label: 'Audit Log', icon: <History className="w-[18px] h-[18px]" /> },

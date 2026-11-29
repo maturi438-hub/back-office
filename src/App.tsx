@@ -6,6 +6,7 @@ import {
   AuditLogEntry,
   ChatMessage,
   DashboardTab,
+  EmailNotificationRecord,
   ExceptionCategory,
   Invoice,
   InvoiceStatus,
@@ -20,6 +21,7 @@ import {
   DEFAULT_SESSION_USER,
   INITIAL_AUDIT_LOGS,
   INITIAL_INVOICES,
+  INITIAL_NOTIFICATIONS,
   INITIAL_PAYMENTS,
   INITIAL_PURCHASE_ORDERS,
   INITIAL_SETTINGS,
@@ -34,6 +36,8 @@ import { InvoiceDrawer } from './components/InvoiceDrawer';
 import { GoogleSheetsView } from './components/GoogleSheetsView';
 import { AuditLogView } from './components/AuditLogView';
 import { AiCopilotView } from './components/AiCopilotView';
+import { NotificationsView } from './components/NotificationsView';
+import { EmailConfirmationModal } from './components/EmailConfirmationModal';
 import {
   ExceptionsView,
   InvoiceProcessingView,
@@ -44,11 +48,12 @@ import {
   SettingsView,
   UploadDocumentsView,
 } from './components/WorkspaceViews';
-import { googleSignIn, googleSignOut, initAuth } from './services/googleAuth';
+import { googleSignIn, googleSignOut, initAuth, sendGmailMessage } from './services/googleAuth';
 import {
   clearChatMessagesInFirestore,
   createAuditLogInFirestore,
   createInvoiceInFirestore,
+  createNotificationInFirestore,
   createPurchaseOrderInFirestore,
   ensureUserWorkspaceInFirestore,
   saveChatMessageInFirestore,
@@ -57,10 +62,12 @@ import {
   saveSettingsInFirestore,
   subscribeToUserWorkspace,
   updateInvoiceResolutionInFirestore,
+  updateNotificationInFirestore,
 } from './services/firestoreService';
 import {
   createInvoiceApi,
   createPurchaseOrderApi,
+  dispatchNotificationSmtpApi,
   fetchWorkspace,
   importInvoicesBatchApi,
   importPurchaseOrdersBatchApi,
@@ -74,6 +81,7 @@ import {
   resolveInvoiceApi,
   saveSettingsApi,
   updateMemberApi,
+  updateNotificationApi,
 } from './services/api';
 
 export default function App() {
@@ -91,9 +99,12 @@ export default function App() {
   const [payments, setPayments] = useState<PaymentRecord[]>(INITIAL_PAYMENTS);
   const [members, setMembers] = useState<TeamMember[]>(INITIAL_TEAM_MEMBERS);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
+  const [notifications, setNotifications] = useState<EmailNotificationRecord[]>(INITIAL_NOTIFICATIONS);
   const [settings, setSettings] = useState<WorkspaceSettings>(INITIAL_SETTINGS);
 
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [pendingEmailModal, setPendingEmailModal] = useState<EmailNotificationRecord | null>(null);
+  const [isSendingGmail, setIsSendingGmail] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // In-memory Google OAuth & Firebase Auth state (tokens never persisted to storage)
@@ -165,6 +176,7 @@ export default function App() {
           onPurchaseOrders: (items) => setPurchaseOrders(items),
           onAuditLogs: (items) => setAuditLogs(items),
           onChatMessages: (items) => setChatMessages(items),
+          onNotifications: (items) => setNotifications(items),
           onSettings: (loadedSettings) => {
             setSettings(loadedSettings);
             setSessionUser((prev) => ({ ...prev, organization: loadedSettings.organizationName }));
@@ -199,6 +211,7 @@ export default function App() {
     setPayments(snapshot.payments);
     setMembers(snapshot.members);
     setAuditLogs(snapshot.auditLogs);
+    setNotifications(snapshot.notifications || []);
     setSettings(snapshot.settings);
   };
 
@@ -216,6 +229,11 @@ export default function App() {
     const currentNonMatched = invoices.filter((i) => i.status !== 'Matched').length;
     return Math.max(0, 18 - (5 - currentNonMatched));
   }, [invoices]);
+
+  const pendingNotificationsCount = useMemo(
+    () => notifications.filter((n) => n.deliveryStatus !== 'Sent').length,
+    [notifications],
+  );
 
   const handleGoogleLogin = async (enterDashboardOnSuccess: boolean) => {
     setIsGoogleSigningIn(true);
@@ -279,6 +297,7 @@ export default function App() {
 
   const handleLogout = async () => {
     setSelectedInvoice(null);
+    setPendingEmailModal(null);
     setAuthToken(null);
     setChatMessages([]);
     if (firebaseUser || googleAccessToken) {
@@ -296,24 +315,169 @@ export default function App() {
     poNumber: string,
     note: string,
     _reviewer: string,
+    assignedManager?: string,
+    assignedManagerEmail?: string,
   ) => {
     if (!authToken) return;
     try {
-      const { invoice, auditEntry } = await resolveInvoiceApi(authToken, id, {
+      const { invoice, auditEntry, notification } = await resolveInvoiceApi(authToken, id, {
         status,
         poNumber,
         note,
+        assignedManager,
+        assignedManagerEmail,
       });
       setInvoices((prev) => prev.map((inv) => (inv.id === id ? invoice : inv)));
       setAuditLogs((prev) => [auditEntry, ...prev]);
+
       if (firebaseUser) {
         await updateInvoiceResolutionInFirestore(firebaseUser.uid, invoice);
         await createAuditLogInFirestore(firebaseUser.uid, auditEntry);
       }
+
       setSelectedInvoice(null);
-      showToast(`Invoice updated to "${invoice.status}".`);
+
+      if (notification) {
+        setNotifications((prev) => [notification, ...prev]);
+        if (firebaseUser) {
+          await createNotificationInFirestore(firebaseUser.uid, notification);
+        }
+        if (notification.deliveryStatus === 'Sent') {
+          showToast(`Invoice updated to "${invoice.status}". Summary email sent to ${notification.recipientEmail}.`);
+        } else {
+          setPendingEmailModal(notification);
+          showToast(
+            `Invoice updated to "${invoice.status}". Confirm summary email to ${notification.recipientEmail}.`,
+          );
+        }
+      } else {
+        showToast(`Invoice updated to "${invoice.status}".`);
+      }
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Failed to update invoice.');
+    }
+  };
+
+  const handleConfirmGmailSend = async (
+    notification: EmailNotificationRecord,
+    recipientEmailOverride?: string,
+  ) => {
+    if (!googleAccessToken) {
+      showToast('Connect your Google account with Gmail permission first.');
+      return;
+    }
+
+    const targetEmail = (recipientEmailOverride || notification.recipientEmail).trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      showToast('Enter a valid recipient email address.');
+      return;
+    }
+
+    setIsSendingGmail(true);
+    try {
+      const gmailRes = await sendGmailMessage(googleAccessToken, {
+        toName: notification.recipientName,
+        toEmail: targetEmail,
+        subject: notification.subject,
+        body: notification.summaryText,
+      });
+
+      const sentAtLabel = new Date().toLocaleString('en-IN', {
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+
+      let updatedRecord: EmailNotificationRecord = {
+        ...notification,
+        recipientEmail: targetEmail,
+        deliveryChannel: 'gmail',
+        deliveryStatus: 'Sent',
+        sentAtLabel,
+        gmailMessageId: gmailRes.id,
+        errorMessage: undefined,
+      };
+
+      if (authToken) {
+        const res = await updateNotificationApi(authToken, notification.id, {
+          recipientEmail: targetEmail,
+          deliveryChannel: 'gmail',
+          deliveryStatus: 'Sent',
+          sentAtLabel,
+          gmailMessageId: gmailRes.id,
+          errorMessage: '',
+        });
+        updatedRecord = res.notification;
+      }
+
+      setNotifications((prev) => prev.map((n) => (n.id === updatedRecord.id ? updatedRecord : n)));
+      if (firebaseUser) {
+        await updateNotificationInFirestore(firebaseUser.uid, updatedRecord);
+      }
+
+      setPendingEmailModal(null);
+      showToast(`Summary email sent via Gmail to ${targetEmail}.`);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error && err.message === 'AUTH_EXPIRED'
+          ? 'Google Gmail session expired. Reconnect your Google account and try again.'
+          : err instanceof Error
+            ? err.message
+            : 'Unable to send email via Gmail.';
+
+      if (err instanceof Error && err.message === 'AUTH_EXPIRED') {
+        setGoogleAccessToken(null);
+      }
+
+      let failedRecord: EmailNotificationRecord = {
+        ...notification,
+        recipientEmail: targetEmail,
+        deliveryChannel: 'gmail',
+        deliveryStatus: 'Failed',
+        errorMessage: msg,
+      };
+
+      if (authToken) {
+        try {
+          const res = await updateNotificationApi(authToken, notification.id, {
+            recipientEmail: targetEmail,
+            deliveryChannel: 'gmail',
+            deliveryStatus: 'Failed',
+            errorMessage: msg,
+          });
+          failedRecord = res.notification;
+        } catch {
+          // Retain local failed status if server sync fails
+        }
+      }
+
+      setNotifications((prev) => prev.map((n) => (n.id === failedRecord.id ? failedRecord : n)));
+      if (firebaseUser) {
+        await updateNotificationInFirestore(firebaseUser.uid, failedRecord).catch(() => undefined);
+      }
+      showToast(msg);
+    } finally {
+      setIsSendingGmail(false);
+    }
+  };
+
+  const handleDispatchSmtp = async (notification: EmailNotificationRecord) => {
+    if (!authToken) return;
+    try {
+      const { notification: updated } = await dispatchNotificationSmtpApi(authToken, notification.id);
+      setNotifications((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
+      if (firebaseUser) {
+        await updateNotificationInFirestore(firebaseUser.uid, updated);
+      }
+      if (updated.deliveryStatus === 'Sent') {
+        showToast(`Summary email dispatched via SMTP to ${updated.recipientEmail}.`);
+      } else {
+        showToast(updated.errorMessage || 'Server SMTP is not configured. Use Gmail confirmation instead.');
+      }
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to dispatch notification via server SMTP.');
     }
   };
 
@@ -434,6 +598,7 @@ export default function App() {
       setPayments(snapshot.payments);
       setMembers(snapshot.members);
       setAuditLogs(snapshot.auditLogs);
+      setNotifications(snapshot.notifications || []);
       setSettings(snapshot.settings);
       setSessionUser((prev) => ({ ...prev, organization: snapshot.settings.organizationName }));
       if (firebaseUser) {
@@ -495,6 +660,7 @@ export default function App() {
           onLogout={handleLogout}
           sessionUser={sessionUser}
           exceptionsCount={activeExceptionsCount}
+          pendingNotificationsCount={pendingNotificationsCount}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
         >
@@ -556,6 +722,22 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'notifications' && (
+            <NotificationsView
+              notifications={notifications}
+              invoices={invoices}
+              searchQuery={searchQuery}
+              googleEmail={googleEmail}
+              hasGmailToken={Boolean(googleAccessToken)}
+              isConnectingGoogle={isGoogleSigningIn}
+              onConnectGoogle={() => handleGoogleLogin(false)}
+              onRequestGmailSend={(notif) => setPendingEmailModal(notif)}
+              onDispatchSmtp={handleDispatchSmtp}
+              onInspectInvoice={setSelectedInvoice}
+              onOpenSettings={() => setActiveTab('settings')}
+            />
+          )}
+
           {activeTab === 'reports' && (
             <ReportsView
               invoices={invoices}
@@ -614,6 +796,7 @@ export default function App() {
           {activeTab === 'settings' && (
             <SettingsView
               settings={settings}
+              members={members}
               onSaveSettings={handleSaveSettings}
               onResetDemoData={handleResetDemoData}
             />
@@ -624,9 +807,24 @@ export default function App() {
             authToken={authToken}
             purchaseOrders={purchaseOrders}
             auditLogs={auditLogs}
+            members={members}
+            defaultManagerName={settings.defaultAccountManagerName}
+            defaultManagerEmail={settings.defaultAccountManagerEmail}
             reviewerName={sessionUser.name}
             onClose={() => setSelectedInvoice(null)}
             onResolve={handleResolveInvoice}
+          />
+
+          <EmailConfirmationModal
+            key={pendingEmailModal?.id || 'email-modal'}
+            notification={pendingEmailModal}
+            googleEmail={googleEmail}
+            hasGmailToken={Boolean(googleAccessToken)}
+            isSending={isSendingGmail}
+            isConnectingGoogle={isGoogleSigningIn}
+            onConnectGoogle={() => handleGoogleLogin(false)}
+            onConfirmSend={handleConfirmGmailSend}
+            onClose={() => setPendingEmailModal(null)}
           />
         </DashboardLayout>
       )}

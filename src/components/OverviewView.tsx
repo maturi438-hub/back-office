@@ -38,14 +38,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const activeMissingPo = invoices.filter((i) => i.status === 'Missing PO').length;
     const activeDuplicates = invoices.filter((i) => i.status === 'Duplicate').length;
     const activeLowOcr = invoices.filter((i) => i.status === 'Low OCR').length;
-    const activePending = activeMismatches + activeMissingPo + activeDuplicates + activeLowOcr;
+    const activeManualExceptions = invoices.filter((i) => i.status === 'Exception').length;
+    const activePendingRec = invoices.filter((i) => i.status === 'Pending Reconciliation').length;
+    const activePending =
+      activeMismatches + activeMissingPo + activeDuplicates + activeLowOcr + activeManualExceptions + activePendingRec;
 
     // Seed baseline had 5 non-matched exceptions (2 mismatch, 1 duplicate, 1 missing PO, 1 low OCR)
     const resolvedDelta = Math.max(0, 5 - activePending);
     const totalInvoices = 1482 + addedInvoices;
     const processedInvoices = 1458 + addedInvoices;
     const matchedInvoices = 1394 + resolvedDelta + invoices.slice(baseInitialCount).filter((i) => i.status === 'Matched').length;
-    const unmatchedInvoices = Math.max(0, 42 - resolvedDelta + Math.max(0, activeMismatches + activeMissingPo + activeLowOcr - 4));
+    const unmatchedInvoices = Math.max(
+      0,
+      42 -
+        resolvedDelta +
+        Math.max(0, activeMismatches + activeMissingPo + activeLowOcr + activeManualExceptions + activePendingRec - 4),
+    );
     const duplicateInvoices = Math.max(0, 4 - (1 - activeDuplicates) + Math.max(0, activeDuplicates - 1));
     const pendingReviews = Math.max(0, 18 - (5 - activePending));
 

@@ -79,7 +79,7 @@ service cloud.firestore {
 
     function isValidInvoice(data, userId, invoiceId) {
       return data.keys().hasAll(['id', 'ownerUid', 'invoiceNumber', 'vendor', 'invoiceDate', 'dueDate', 'poNumber', 'subtotal', 'gst', 'amount', 'status', 'ocrConfidence', 'lineItems', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'ownerUid', 'invoiceNumber', 'vendor', 'invoiceDate', 'dueDate', 'poNumber', 'subtotal', 'gst', 'amount', 'poAmount', 'paymentId', 'status', 'exceptionCategory', 'ocrConfidence', 'reviewerNote', 'resolvedBy', 'lineItems', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'invoiceNumber', 'vendor', 'invoiceDate', 'dueDate', 'poNumber', 'subtotal', 'gst', 'amount', 'poAmount', 'paymentId', 'status', 'exceptionCategory', 'ocrConfidence', 'reviewerNote', 'resolvedBy', 'assignedManager', 'assignedManagerEmail', 'lineItems', 'createdAt', 'updatedAt'])
         && data.id is string && data.id == invoiceId && data.id.size() <= 128
         && data.ownerUid is string && data.ownerUid == userId && data.ownerUid.size() <= 128
         && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 80
@@ -92,11 +92,13 @@ service cloud.firestore {
         && data.amount is number && data.amount >= 0
         && (!('poAmount' in data) || data.poAmount is number)
         && (!('paymentId' in data) || (data.paymentId is string && data.paymentId.size() <= 80))
-        && data.status is string && data.status in ['Matched', 'Mismatch', 'Duplicate', 'Missing PO', 'Low OCR'] && data.status.size() <= 32
-        && (!('exceptionCategory' in data) || (data.exceptionCategory is string && data.exceptionCategory in ['Amount Mismatch', 'Missing Purchase Order', 'Duplicate Invoice Number', 'Low OCR Confidence'] && data.exceptionCategory.size() <= 64))
+        && data.status is string && data.status in ['Matched', 'Mismatch', 'Duplicate', 'Missing PO', 'Low OCR', 'Exception', 'Pending Reconciliation'] && data.status.size() <= 32
+        && (!('exceptionCategory' in data) || (data.exceptionCategory is string && data.exceptionCategory in ['Amount Mismatch', 'Missing Purchase Order', 'Duplicate Invoice Number', 'Low OCR Confidence', 'Manual Escalation', 'Pending Reconciliation'] && data.exceptionCategory.size() <= 64))
         && data.ocrConfidence is number && data.ocrConfidence >= 0 && data.ocrConfidence <= 100
         && (!('reviewerNote' in data) || (data.reviewerNote is string && data.reviewerNote.size() <= 1000))
         && (!('resolvedBy' in data) || (data.resolvedBy is string && data.resolvedBy.size() <= 120))
+        && (!('assignedManager' in data) || (data.assignedManager is string && data.assignedManager.size() <= 120))
+        && (!('assignedManagerEmail' in data) || (data.assignedManagerEmail is string && data.assignedManagerEmail.size() >= 3 && data.assignedManagerEmail.size() <= 160))
         && isValidLineItems(data.lineItems)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -129,7 +131,7 @@ service cloud.firestore {
         && data.vendor is string && data.vendor.size() >= 1 && data.vendor.size() <= 160
         && data.action is string && data.action in ['Approved & Matched', 'Status Changed', 'Duplicate Flagged', 'Note Updated', 'Invoice Extracted', 'Sheet Imported'] && data.action.size() <= 48
         && (!('previousStatus' in data) || (data.previousStatus is string && data.previousStatus.size() <= 32))
-        && data.newStatus is string && data.newStatus in ['Matched', 'Mismatch', 'Duplicate', 'Missing PO', 'Low OCR'] && data.newStatus.size() <= 32
+        && data.newStatus is string && data.newStatus in ['Matched', 'Mismatch', 'Duplicate', 'Missing PO', 'Low OCR', 'Exception', 'Pending Reconciliation'] && data.newStatus.size() <= 32
         && (!('poNumber' in data) || (data.poNumber is string && data.poNumber.size() <= 80))
         && data.note is string && data.note.size() >= 1 && data.note.size() <= 1000
         && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
@@ -165,7 +167,7 @@ service cloud.firestore {
 
     function isValidWorkspaceSettings(data, userId) {
       return data.keys().hasAll(['ownerUid', 'organizationName', 'varianceTolerancePercent', 'autoApproveThreshold', 'duplicateCheckEnabled', 'requireManagerSignOffAbove', 'exportFormat', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerUid', 'organizationName', 'varianceTolerancePercent', 'autoApproveThreshold', 'duplicateCheckEnabled', 'requireManagerSignOffAbove', 'exportFormat', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'organizationName', 'varianceTolerancePercent', 'autoApproveThreshold', 'duplicateCheckEnabled', 'requireManagerSignOffAbove', 'exportFormat', 'autoNotifyOnException', 'defaultAccountManagerName', 'defaultAccountManagerEmail', 'createdAt', 'updatedAt'])
         && data.ownerUid is string && data.ownerUid == userId && data.ownerUid.size() <= 128
         && data.organizationName is string && data.organizationName.size() >= 1 && data.organizationName.size() <= 160
         && data.varianceTolerancePercent is number && data.varianceTolerancePercent >= 0 && data.varianceTolerancePercent <= 50
@@ -173,6 +175,34 @@ service cloud.firestore {
         && data.duplicateCheckEnabled is bool
         && data.requireManagerSignOffAbove is number && data.requireManagerSignOffAbove >= 0
         && data.exportFormat is string && data.exportFormat in ['csv', 'excel-csv'] && data.exportFormat.size() <= 24
+        && (!('autoNotifyOnException' in data) || data.autoNotifyOnException is bool)
+        && (!('defaultAccountManagerName' in data) || (data.defaultAccountManagerName is string && data.defaultAccountManagerName.size() <= 120))
+        && (!('defaultAccountManagerEmail' in data) || (data.defaultAccountManagerEmail is string && data.defaultAccountManagerEmail.size() >= 3 && data.defaultAccountManagerEmail.size() <= 160))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmailNotification(data, userId, notificationId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'invoiceId', 'invoiceNumber', 'vendor', 'amount', 'triggerStatus', 'recipientName', 'recipientEmail', 'subject', 'summaryText', 'deliveryChannel', 'deliveryStatus', 'triggeredBy', 'createdAtLabel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'invoiceId', 'invoiceNumber', 'vendor', 'amount', 'triggerStatus', 'recipientName', 'recipientEmail', 'subject', 'summaryText', 'deliveryChannel', 'deliveryStatus', 'triggeredBy', 'createdAtLabel', 'sentAtLabel', 'gmailMessageId', 'errorMessage', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == notificationId && data.id.size() <= 128
+        && data.ownerUid is string && data.ownerUid == userId && data.ownerUid.size() <= 128
+        && data.invoiceId is string && data.invoiceId.size() >= 1 && data.invoiceId.size() <= 128
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 80
+        && data.vendor is string && data.vendor.size() >= 1 && data.vendor.size() <= 160
+        && data.amount is number && data.amount >= 0
+        && data.triggerStatus is string && data.triggerStatus in ['Exception', 'Pending Reconciliation'] && data.triggerStatus.size() <= 32
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120
+        && data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 240
+        && data.summaryText is string && data.summaryText.size() >= 1 && data.summaryText.size() <= 4000
+        && data.deliveryChannel is string && data.deliveryChannel in ['gmail', 'smtp', 'in-app-queue'] && data.deliveryChannel.size() <= 24
+        && data.deliveryStatus is string && data.deliveryStatus in ['Sent', 'Pending Confirmation', 'Failed', 'Queued'] && data.deliveryStatus.size() <= 32
+        && data.triggeredBy is string && data.triggeredBy.size() >= 1 && data.triggeredBy.size() <= 120
+        && data.createdAtLabel is string && data.createdAtLabel.size() >= 1 && data.createdAtLabel.size() <= 64
+        && (!('sentAtLabel' in data) || (data.sentAtLabel is string && data.sentAtLabel.size() <= 64))
+        && (!('gmailMessageId' in data) || (data.gmailMessageId is string && data.gmailMessageId.size() <= 128))
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -241,8 +271,8 @@ service cloud.firestore {
               isOwner(userId) &&
               existing().status != 'Duplicate' &&
               (
-                (existing().status == 'Matched' && incoming().status == 'Matched' && incoming().diff(existing()).affectedKeys().hasOnly(['reviewerNote', 'resolvedBy', 'poNumber', 'updatedAt'])) ||
-                (existing().status != 'Matched' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'poNumber', 'reviewerNote', 'resolvedBy', 'exceptionCategory', 'updatedAt']))
+                (existing().status == 'Matched' && incoming().status in ['Matched', 'Exception', 'Pending Reconciliation'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'poNumber', 'reviewerNote', 'resolvedBy', 'exceptionCategory', 'assignedManager', 'assignedManagerEmail', 'updatedAt'])) ||
+                (existing().status != 'Matched' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'poNumber', 'reviewerNote', 'resolvedBy', 'exceptionCategory', 'assignedManager', 'assignedManagerEmail', 'updatedAt']))
               )
             )
           );
@@ -305,7 +335,28 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (isOwner(userId) || isAdmin())
-          && incoming().diff(existing()).affectedKeys().hasOnly(['organizationName', 'varianceTolerancePercent', 'autoApproveThreshold', 'duplicateCheckEnabled', 'requireManagerSignOffAbove', 'exportFormat', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['organizationName', 'varianceTolerancePercent', 'autoApproveThreshold', 'duplicateCheckEnabled', 'requireManagerSignOffAbove', 'exportFormat', 'autoNotifyOnException', 'defaultAccountManagerName', 'defaultAccountManagerEmail', 'updatedAt']);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+        allow create: if isValidId(userId) && isValidId(notificationId)
+          && isValidEmailNotification(incoming(), userId, notificationId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && userDocExists(userId);
+        allow update: if isValidId(userId) && isValidId(notificationId)
+          && isValidEmailNotification(incoming(), userId, notificationId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().invoiceId == existing().invoiceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['deliveryChannel', 'deliveryStatus', 'sentAtLabel', 'gmailMessageId', 'errorMessage', 'recipientName', 'recipientEmail', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
       }
     }
   }

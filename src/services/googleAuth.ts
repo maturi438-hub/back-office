@@ -14,6 +14,7 @@ export const SCOPES = [
   'https://www.googleapis.com/auth/drive.readonly',
   'https://www.googleapis.com/auth/spreadsheets',
   'https://www.googleapis.com/auth/spreadsheets.readonly',
+  'https://www.googleapis.com/auth/gmail.send',
 ] as const;
 
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
@@ -233,4 +234,51 @@ export async function writeSheetValues(
     },
   );
   return { updatedRows: data.updates?.updatedRows ?? values.length };
+}
+
+function sanitizeMimeHeader(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
+function encodeBase64UrlUtf8(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export async function sendGmailMessage(
+  token: string,
+  params: { toName?: string; toEmail: string; subject: string; body: string },
+): Promise<{ id: string; threadId?: string }> {
+  const cleanEmail = sanitizeMimeHeader(params.toEmail);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Recipient email address is invalid.');
+  }
+
+  const cleanName = sanitizeMimeHeader(params.toName || '').replace(/["<>]/g, '');
+  const toHeader = cleanName ? `"${cleanName}" <${cleanEmail}>` : cleanEmail;
+  const cleanSubject = sanitizeMimeHeader(params.subject);
+
+  const mimeLines = [
+    `To: ${toHeader}`,
+    `Subject: ${cleanSubject}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: 8bit',
+    '',
+    params.body,
+  ];
+  const raw = encodeBase64UrlUtf8(mimeLines.join('\r\n'));
+
+  return fetchGoogleApi<{ id: string; threadId?: string }>(
+    'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+    token,
+    {
+      method: 'POST',
+      body: JSON.stringify({ raw }),
+    },
+  );
 }

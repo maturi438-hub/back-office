@@ -8,6 +8,7 @@ export type DashboardTab =
   | 'purchase-orders'
   | 'payments'
   | 'exceptions'
+  | 'notifications'
   | 'reports'
   | 'google-sheets'
   | 'audit-log'
@@ -15,13 +16,22 @@ export type DashboardTab =
   | 'user-management'
   | 'settings';
 
-export type InvoiceStatus = 'Matched' | 'Mismatch' | 'Duplicate' | 'Missing PO' | 'Low OCR';
+export type InvoiceStatus =
+  | 'Matched'
+  | 'Mismatch'
+  | 'Duplicate'
+  | 'Missing PO'
+  | 'Low OCR'
+  | 'Exception'
+  | 'Pending Reconciliation';
 
 export type ExceptionCategory =
   | 'Amount Mismatch'
   | 'Missing Purchase Order'
   | 'Duplicate Invoice Number'
-  | 'Low OCR Confidence';
+  | 'Low OCR Confidence'
+  | 'Manual Escalation'
+  | 'Pending Reconciliation';
 
 export type UserRole = 'Admin' | 'Finance Manager' | 'Employee';
 
@@ -51,6 +61,8 @@ export interface Invoice {
   ocrConfidence: number;
   reviewerNote?: string;
   resolvedBy?: string;
+  assignedManager?: string;
+  assignedManagerEmail?: string;
   lineItems: LineItem[];
 }
 
@@ -94,6 +106,9 @@ export interface WorkspaceSettings {
   duplicateCheckEnabled: boolean;
   requireManagerSignOffAbove: number;
   exportFormat: 'csv' | 'excel-csv';
+  autoNotifyOnException?: boolean;
+  defaultAccountManagerName?: string;
+  defaultAccountManagerEmail?: string;
 }
 
 export interface SessionUser {
@@ -127,6 +142,30 @@ export interface AuditLogEntry {
   actorRole: UserRole | 'AI Pipeline';
 }
 
+export type NotificationTriggerStatus = 'Exception' | 'Pending Reconciliation';
+export type NotificationDeliveryChannel = 'gmail' | 'smtp' | 'in-app-queue';
+export type NotificationDeliveryStatus = 'Sent' | 'Pending Confirmation' | 'Failed' | 'Queued';
+
+export interface EmailNotificationRecord {
+  id: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  vendor: string;
+  amount: number;
+  triggerStatus: NotificationTriggerStatus;
+  recipientName: string;
+  recipientEmail: string;
+  subject: string;
+  summaryText: string;
+  deliveryChannel: NotificationDeliveryChannel;
+  deliveryStatus: NotificationDeliveryStatus;
+  triggeredBy: string;
+  createdAtLabel: string;
+  sentAtLabel?: string;
+  gmailMessageId?: string;
+  errorMessage?: string;
+}
+
 export type ChatMode = 'general' | 'fast' | 'search' | 'deep';
 
 export interface GroundingSource {
@@ -143,4 +182,3 @@ export interface ChatMessage {
   timestampLabel: string;
   groundingSources?: GroundingSource[];
 }
-

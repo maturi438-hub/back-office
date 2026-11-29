@@ -1,5 +1,6 @@
 import type {
   AuditLogEntry,
+  EmailNotificationRecord,
   Invoice,
   PaymentRecord,
   PurchaseOrder,
@@ -31,6 +32,8 @@ export const INITIAL_INVOICES: Invoice[] = [
     paymentId: 'PAY-9921',
     status: 'Matched',
     ocrConfidence: 99,
+    assignedManager: 'Elena Chen',
+    assignedManagerEmail: 'elena.chen@northstarops.io',
     lineItems: [
       { description: 'Cross-border Freight Allocation (West Corridor)', quantity: 14, unitPrice: 66300.0, total: 928200.0 },
       { description: 'Cold-Chain Handling Surcharge', quantity: 1, unitPrice: 101800.0, total: 101800.0 },
@@ -51,6 +54,8 @@ export const INITIAL_INVOICES: Invoice[] = [
     status: 'Mismatch',
     exceptionCategory: 'Amount Mismatch',
     ocrConfidence: 97,
+    assignedManager: 'Priya Nair',
+    assignedManagerEmail: 'priya.nair@northstarops.io',
     reviewerNote: 'Invoice exceeds PO-2026-4098 by ₹46,100.00 due to unapproved compute burst.',
     lineItems: [
       { description: 'Production GPU Cluster Reservation (Nov)', quantity: 1, unitPrice: 595000.0, total: 595000.0 },
@@ -71,6 +76,8 @@ export const INITIAL_INVOICES: Invoice[] = [
     status: 'Duplicate',
     exceptionCategory: 'Duplicate Invoice Number',
     ocrConfidence: 98,
+    assignedManager: 'Marcus Vance',
+    assignedManagerEmail: 'marcus.vance@northstarops.io',
     reviewerNote: 'Matches INV-2026-0812 settled on Nov 19, 2026 for identical line items.',
     lineItems: [
       { description: 'Container Drayage & Port Clearance', quantity: 5, unitPrice: 66400.0, total: 332000.0 },
@@ -90,6 +97,8 @@ export const INITIAL_INVOICES: Invoice[] = [
     paymentId: 'PAY-9912',
     status: 'Matched',
     ocrConfidence: 96,
+    assignedManager: 'Elena Chen',
+    assignedManagerEmail: 'elena.chen@northstarops.io',
     lineItems: [
       { description: 'Industrial Barcode Scanners (Model BX-4)', quantity: 15, unitPrice: 15000.0, total: 225000.0 },
     ],
@@ -107,6 +116,8 @@ export const INITIAL_INVOICES: Invoice[] = [
     status: 'Missing PO',
     exceptionCategory: 'Missing Purchase Order',
     ocrConfidence: 95,
+    assignedManager: 'Priya Nair',
+    assignedManagerEmail: 'priya.nair@northstarops.io',
     reviewerNote: 'No purchase order reference detected on PDF header.',
     lineItems: [
       { description: 'Q4 SOX Compliance & Internal Controls Audit', quantity: 40, unitPrice: 20700.0, total: 828000.0 },
@@ -126,6 +137,8 @@ export const INITIAL_INVOICES: Invoice[] = [
     paymentId: 'PAY-9904',
     status: 'Matched',
     ocrConfidence: 99,
+    assignedManager: 'Elena Chen',
+    assignedManagerEmail: 'elena.chen@northstarops.io',
     lineItems: [
       { description: 'Corrugated Shipping Cartons (Pallet x24)', quantity: 24, unitPrice: 18550.0, total: 445200.0 },
     ],
@@ -144,6 +157,8 @@ export const INITIAL_INVOICES: Invoice[] = [
     status: 'Low OCR',
     exceptionCategory: 'Low OCR Confidence',
     ocrConfidence: 78,
+    assignedManager: 'Priya Nair',
+    assignedManagerEmail: 'priya.nair@northstarops.io',
     reviewerNote: 'Scanned thermal receipt had 78% OCR confidence on unit rate column.',
     lineItems: [
       { description: 'Warehouse Facility Peak Grid Usage (Nov)', quantity: 1, unitPrice: 273000.0, total: 273000.0 },
@@ -163,6 +178,8 @@ export const INITIAL_INVOICES: Invoice[] = [
     status: 'Mismatch',
     exceptionCategory: 'Amount Mismatch',
     ocrConfidence: 94,
+    assignedManager: 'Marcus Vance',
+    assignedManagerEmail: 'marcus.vance@northstarops.io',
     reviewerNote: 'On-site badge reader installation surcharge (₹42,440.00) not in original PO.',
     lineItems: [
       { description: '24/7 Perimeter Monitoring Retainer', quantity: 1, unitPrice: 495000.0, total: 495000.0 },
@@ -244,6 +261,9 @@ export const INITIAL_SETTINGS: WorkspaceSettings = {
   duplicateCheckEnabled: true,
   requireManagerSignOffAbove: 425000,
   exportFormat: 'csv',
+  autoNotifyOnException: true,
+  defaultAccountManagerName: 'Priya Nair',
+  defaultAccountManagerEmail: 'priya.nair@northstarops.io',
 };
 
 export const PROCESSING_TREND_POINTS = [
@@ -466,5 +486,26 @@ export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
     note: 'On-site badge reader installation surcharge (₹42,440.00) not in original PO. Escalated to Facilities lead.',
     actorName: 'Marcus Vance',
     actorRole: 'Admin',
+  },
+];
+
+export const INITIAL_NOTIFICATIONS: EmailNotificationRecord[] = [
+  {
+    id: 'notif-201',
+    invoiceId: 'inv-840',
+    invoiceNumber: 'INV-2026-0840',
+    vendor: 'Apex Cloud Services',
+    amount: 761100.0,
+    triggerStatus: 'Exception',
+    recipientName: 'Priya Nair',
+    recipientEmail: 'priya.nair@northstarops.io',
+    subject: '[BackOffice AI] Exception Alert: INV-2026-0840 (Apex Cloud Services · ₹7,61,100.00)',
+    summaryText:
+      'Invoice INV-2026-0840 from Apex Cloud Services (₹7,61,100.00) requires Finance Manager attention.\nStatus: Exception\nPO Reference: PO-2026-4098 (Authorized: ₹7,15,000.00)\nReviewer Note: Invoice exceeds PO-2026-4098 by ₹46,100.00 due to unapproved compute burst.',
+    deliveryChannel: 'smtp',
+    deliveryStatus: 'Sent',
+    triggeredBy: 'Elena Chen',
+    createdAtLabel: 'Nov 27, 2026 · 17:16',
+    sentAtLabel: 'Nov 27, 2026 · 17:16',
   },
 ];

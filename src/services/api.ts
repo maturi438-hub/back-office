@@ -1,10 +1,13 @@
 import type {
   AuditLogEntry,
   ChatMode,
+  EmailNotificationRecord,
   GroundingSource,
   Invoice,
   InvoiceStatus,
   MemberStatus,
+  NotificationDeliveryChannel,
+  NotificationDeliveryStatus,
   PaymentRecord,
   PurchaseOrder,
   SessionUser,
@@ -19,6 +22,7 @@ export interface WorkspacePayload {
   payments: PaymentRecord[];
   members: TeamMember[];
   auditLogs: AuditLogEntry[];
+  notifications: EmailNotificationRecord[];
   settings: WorkspaceSettings;
 }
 
@@ -117,13 +121,55 @@ export function importInvoicesBatchApi(
 export function resolveInvoiceApi(
   token: string,
   id: string,
-  payload: { status: InvoiceStatus; poNumber: string; note: string },
-): Promise<{ invoice: Invoice; auditEntry: AuditLogEntry }> {
-  return apiRequest<{ invoice: Invoice; auditEntry: AuditLogEntry }>(`/api/invoices/${encodeURIComponent(id)}`, {
+  payload: {
+    status: InvoiceStatus;
+    poNumber: string;
+    note: string;
+    assignedManager?: string;
+    assignedManagerEmail?: string;
+  },
+): Promise<{ invoice: Invoice; auditEntry: AuditLogEntry; notification?: EmailNotificationRecord }> {
+  return apiRequest<{ invoice: Invoice; auditEntry: AuditLogEntry; notification?: EmailNotificationRecord }>(
+    `/api/invoices/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      token,
+      body: payload,
+    },
+  );
+}
+
+export function updateNotificationApi(
+  token: string,
+  id: string,
+  payload: Partial<{
+    deliveryChannel: NotificationDeliveryChannel;
+    deliveryStatus: NotificationDeliveryStatus;
+    sentAtLabel: string;
+    gmailMessageId: string;
+    errorMessage: string;
+    recipientName: string;
+    recipientEmail: string;
+  }>,
+): Promise<{ notification: EmailNotificationRecord }> {
+  return apiRequest<{ notification: EmailNotificationRecord }>(`/api/notifications/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     token,
     body: payload,
   });
+}
+
+export function dispatchNotificationSmtpApi(
+  token: string,
+  id: string,
+): Promise<{ notification: EmailNotificationRecord }> {
+  return apiRequest<{ notification: EmailNotificationRecord }>(
+    `/api/notifications/${encodeURIComponent(id)}/dispatch-smtp`,
+    {
+      method: 'POST',
+      token,
+    },
+  );
 }
 
 export function createPurchaseOrderApi(

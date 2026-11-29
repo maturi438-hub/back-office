@@ -1,8 +1,24 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import type { Request, Response, NextFunction } from 'express';
 import type { SessionUser, UserRole } from '../src/types.ts';
 
-const FIREBASE_PROJECT_ID = 'gen-lang-client-0919771612';
+function loadConfiguredFirebaseProjectIds(): string[] {
+  const ids = new Set<string>(['gen-lang-client-0919771612']);
+  try {
+    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { projectId?: string };
+    if (parsed.projectId) {
+      ids.add(parsed.projectId);
+    }
+  } catch {
+    // Fallback to default project ID if config file cannot be read
+  }
+  return Array.from(ids);
+}
+
+const ALLOWED_FIREBASE_PROJECT_IDS = loadConfiguredFirebaseProjectIds();
 const GOOGLE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 
@@ -203,10 +219,10 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
     name?: string;
   };
   const now = Math.floor(Date.now() / 1000);
-  if (payload.aud !== FIREBASE_PROJECT_ID) {
+  if (!payload.aud || !ALLOWED_FIREBASE_PROJECT_IDS.includes(payload.aud)) {
     throw new Error('Firebase token audience mismatch.');
   }
-  if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) {
+  if (payload.iss !== `https://securetoken.google.com/${payload.aud}`) {
     throw new Error('Firebase token issuer mismatch.');
   }
   if (!payload.exp || payload.exp < now) {

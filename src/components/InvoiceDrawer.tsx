@@ -1,15 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Clock,
   Copy,
   ExternalLink,
   FileCheck2,
   Globe,
   History,
   Loader2,
+  Mail,
+  ShieldAlert,
+  UserCheck,
   X,
 } from 'lucide-react';
-import { AuditLogEntry, GroundingSource, Invoice, InvoiceStatus, PurchaseOrder } from '../types';
+import {
+  AuditLogEntry,
+  GroundingSource,
+  Invoice,
+  InvoiceStatus,
+  PurchaseOrder,
+  TeamMember,
+} from '../types';
 import { formatCurrency } from '../utils/csvExport';
 import { StatusBadge } from './StatusBadge';
 import { AudioRecorderButton } from './AudioRecorderButton';
@@ -20,9 +31,20 @@ interface InvoiceDrawerProps {
   authToken: string | null;
   purchaseOrders: PurchaseOrder[];
   auditLogs: AuditLogEntry[];
+  members: TeamMember[];
+  defaultManagerName?: string;
+  defaultManagerEmail?: string;
   reviewerName: string;
   onClose: () => void;
-  onResolve: (id: string, status: InvoiceStatus, poNumber: string, note: string, reviewer: string) => void;
+  onResolve: (
+    id: string,
+    status: InvoiceStatus,
+    poNumber: string,
+    note: string,
+    reviewer: string,
+    assignedManager?: string,
+    assignedManagerEmail?: string,
+  ) => void;
 }
 
 export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
@@ -30,12 +52,18 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
   authToken,
   purchaseOrders,
   auditLogs,
+  members,
+  defaultManagerName = 'Priya Nair',
+  defaultManagerEmail = 'priya.nair@northstarops.io',
   reviewerName,
   onClose,
   onResolve,
 }) => {
   const [poInput, setPoInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
+  const [statusInput, setStatusInput] = useState<InvoiceStatus>('Matched');
+  const [managerName, setManagerName] = useState('');
+  const [managerEmail, setManagerEmail] = useState('');
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const [vendorLookupLoading, setVendorLookupLoading] = useState(false);
@@ -47,12 +75,15 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
     if (invoice) {
       setPoInput(invoice.poNumber || '');
       setNoteInput(invoice.reviewerNote || '');
+      setStatusInput(invoice.status);
+      setManagerName(invoice.assignedManager || defaultManagerName);
+      setManagerEmail(invoice.assignedManagerEmail || defaultManagerEmail);
       setVoiceError(null);
       setVendorLookupError(null);
       setVendorSummary(null);
       setVendorSources([]);
     }
-  }, [invoice]);
+  }, [invoice, defaultManagerName, defaultManagerEmail]);
 
   if (!invoice) return null;
 
@@ -77,6 +108,23 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
       setVendorLookupLoading(false);
     }
   };
+
+  const handleMemberSelect = (selectedEmail: string) => {
+    if (selectedEmail === '__custom__') return;
+    const found = members.find((m) => m.email.toLowerCase() === selectedEmail.toLowerCase());
+    if (found) {
+      setManagerName(found.name);
+      setManagerEmail(found.email);
+    }
+  };
+
+  const isSelectedMemberInList = members.some(
+    (m) => m.email.toLowerCase() === managerEmail.trim().toLowerCase(),
+  );
+
+  const willTriggerNotification =
+    (statusInput === 'Exception' || statusInput === 'Pending Reconciliation') &&
+    statusInput !== invoice.status;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/70" role="dialog" aria-modal="true" aria-labelledby="drawer-invoice-title">
@@ -171,6 +219,86 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
               </div>
             ) : (
               <p className="text-xs text-warning">No matching Purchase Order linked yet.</p>
+            )}
+          </div>
+
+          {/* Assigned Account Manager & Escalation Status */}
+          <div className="bg-surface-container border border-outline-variant rounded-md p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-primary" aria-hidden="true" />
+                <span className="text-xs font-medium text-on-surface">
+                  Account Manager &amp; Status Routing
+                </span>
+              </div>
+              <span className="text-[11px] text-on-surface-variant">Auto-notifies on Exception / Pending Rec.</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="drawer-manager-select" className="text-xs text-on-surface-variant">
+                  Assigned Account Manager
+                </label>
+                <select
+                  id="drawer-manager-select"
+                  value={isSelectedMemberInList ? managerEmail.toLowerCase() : '__custom__'}
+                  onChange={(e) => handleMemberSelect(e.target.value)}
+                  className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                >
+                  {members.map((m) => (
+                    <option key={m.id} value={m.email.toLowerCase()}>
+                      {m.name} ({m.role})
+                    </option>
+                  ))}
+                  {!isSelectedMemberInList && (
+                    <option value="__custom__">{managerName || 'Custom Recipient'}</option>
+                  )}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="drawer-status-select" className="text-xs text-on-surface-variant">
+                  Target Invoice Status
+                </label>
+                <select
+                  id="drawer-status-select"
+                  value={statusInput}
+                  onChange={(e) => setStatusInput(e.target.value as InvoiceStatus)}
+                  className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+                >
+                  <option value="Matched">Matched</option>
+                  <option value="Pending Reconciliation">Pending Reconciliation</option>
+                  <option value="Exception">Exception</option>
+                  <option value="Mismatch">Mismatch</option>
+                  <option value="Missing PO">Missing PO</option>
+                  <option value="Low OCR">Low OCR</option>
+                  <option value="Duplicate">Duplicate</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label htmlFor="drawer-manager-email" className="text-xs text-on-surface-variant">
+                Account Manager Email
+              </label>
+              <input
+                id="drawer-manager-email"
+                type="email"
+                value={managerEmail}
+                onChange={(e) => setManagerEmail(e.target.value)}
+                placeholder="manager@company.com"
+                className="rounded bg-surface-container-low border border-outline-variant px-3 py-1.5 font-mono text-xs text-on-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            {willTriggerNotification && (
+              <div className="rounded bg-primary-container/60 border border-primary/40 px-3 py-2 flex items-start gap-2 text-xs text-on-primary-container">
+                <Mail className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Saving status as <strong>{statusInput}</strong> will automatically prepare a summary email alert to{' '}
+                  <span className="font-mono">{managerEmail}</span>.
+                </span>
+              </div>
             )}
           </div>
 
@@ -312,17 +440,84 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
 
         {/* Action Footer */}
         <div className="p-4 border-t border-outline-variant bg-surface-container flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => onResolve(invoice.id, 'Duplicate', poInput, noteInput || 'Confirmed duplicate entry.', reviewerName)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-error-container text-on-error-container hover:brightness-110 text-xs font-medium cursor-pointer"
-          >
-            <Copy className="w-3.5 h-3.5" />
-            <span>Flag Duplicate</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                onResolve(
+                  invoice.id,
+                  'Duplicate',
+                  poInput,
+                  noteInput || 'Confirmed duplicate entry.',
+                  reviewerName,
+                  managerName,
+                  managerEmail,
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded bg-error-container text-on-error-container hover:brightness-110 text-xs font-medium cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Flag Duplicate</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onResolve(
+                  invoice.id,
+                  'Pending Reconciliation',
+                  poInput,
+                  noteInput || `Marked Pending Reconciliation for ${managerName}.`,
+                  reviewerName,
+                  managerName,
+                  managerEmail,
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded bg-primary-container text-on-primary-container hover:brightness-110 text-xs font-medium cursor-pointer"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>Pending Rec.</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onResolve(
+                  invoice.id,
+                  'Exception',
+                  poInput,
+                  noteInput || `Escalated to Exception for ${managerName}.`,
+                  reviewerName,
+                  managerName,
+                  managerEmail,
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded bg-warning-container text-on-warning-container hover:brightness-110 text-xs font-medium cursor-pointer"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>Exception</span>
+            </button>
+          </div>
 
           <div className="flex items-center gap-2">
-            {invoice.status !== 'Matched' && (
+            {statusInput !== invoice.status && statusInput !== 'Matched' ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onResolve(
+                    invoice.id,
+                    statusInput,
+                    poInput || invoice.poNumber,
+                    noteInput || `Updated status to ${statusInput}.`,
+                    reviewerName,
+                    managerName,
+                    managerEmail,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-primary text-on-primary hover:bg-primary/90 text-xs font-semibold cursor-pointer"
+              >
+                <FileCheck2 className="w-3.5 h-3.5" />
+                <span>Save Status</span>
+              </button>
+            ) : invoice.status !== 'Matched' ? (
               <button
                 type="button"
                 onClick={() =>
@@ -332,6 +527,8 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
                     poInput || invoice.poNumber,
                     noteInput || `Approved by ${reviewerName}.`,
                     reviewerName,
+                    managerName,
+                    managerEmail,
                   )
                 }
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-secondary text-on-secondary hover:brightness-110 text-xs font-semibold cursor-pointer"
@@ -339,15 +536,24 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Approve &amp; Match</span>
               </button>
-            )}
-            {invoice.status === 'Matched' && (
+            ) : (
               <button
                 type="button"
-                onClick={() => onResolve(invoice.id, 'Matched', poInput, noteInput, reviewerName)}
+                onClick={() =>
+                  onResolve(
+                    invoice.id,
+                    statusInput,
+                    poInput,
+                    noteInput,
+                    reviewerName,
+                    managerName,
+                    managerEmail,
+                  )
+                }
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-primary text-on-primary hover:bg-primary/90 text-xs font-medium cursor-pointer"
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
-                <span>Save Note</span>
+                <span>Save Changes</span>
               </button>
             )}
           </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Copy, FileQuestion, ScanSearch } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Copy, FileQuestion, ScanSearch, ShieldAlert } from 'lucide-react';
 import { InvoiceStatus } from '../types';
 
 export const StatusBadge: React.FC<{ status: InvoiceStatus }> = ({ status }) => {
@@ -37,6 +37,20 @@ export const StatusBadge: React.FC<{ status: InvoiceStatus }> = ({ status }) => 
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-high text-on-surface text-xs font-semibold whitespace-nowrap border border-outline-variant">
           <ScanSearch className="w-3.5 h-3.5 text-on-surface-variant shrink-0" aria-hidden="true" />
           <span>Low OCR</span>
+        </span>
+      );
+    case 'Exception':
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-error-container text-on-error-container text-xs font-semibold whitespace-nowrap">
+          <ShieldAlert className="w-3.5 h-3.5 text-error shrink-0" aria-hidden="true" />
+          <span>Exception</span>
+        </span>
+      );
+    case 'Pending Reconciliation':
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-primary-container text-on-primary-container text-xs font-semibold whitespace-nowrap">
+          <Clock className="w-3.5 h-3.5 text-on-primary-container shrink-0" aria-hidden="true" />
+          <span>Pending Reconciliation</span>
         </span>
       );
   }

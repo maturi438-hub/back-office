@@ -46,17 +46,19 @@
         "paymentId": { "type": "string", "maxLength": 80 },
         "status": {
           "type": "string",
-          "enum": ["Matched", "Mismatch", "Duplicate", "Missing PO", "Low OCR"],
+          "enum": ["Matched", "Mismatch", "Duplicate", "Missing PO", "Low OCR", "Exception", "Pending Reconciliation"],
           "maxLength": 32
         },
         "exceptionCategory": {
           "type": "string",
-          "enum": ["Amount Mismatch", "Missing Purchase Order", "Duplicate Invoice Number", "Low OCR Confidence"],
+          "enum": ["Amount Mismatch", "Missing Purchase Order", "Duplicate Invoice Number", "Low OCR Confidence", "Manual Escalation", "Pending Reconciliation"],
           "maxLength": 64
         },
         "ocrConfidence": { "type": "number" },
         "reviewerNote": { "type": "string", "maxLength": 1000 },
         "resolvedBy": { "type": "string", "maxLength": 120 },
+        "assignedManager": { "type": "string", "maxLength": 120 },
+        "assignedManagerEmail": { "type": "string", "format": "email", "maxLength": 160 },
         "lineItems": { "type": "array", "description": "Bounded up to 25 extracted line items" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -99,7 +101,12 @@
           "maxLength": 48
         },
         "previousStatus": { "type": "string", "maxLength": 32 },
-        "newStatus": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "newStatus": {
+          "type": "string",
+          "enum": ["Matched", "Mismatch", "Duplicate", "Missing PO", "Low OCR", "Exception", "Pending Reconciliation"],
+          "minLength": 1,
+          "maxLength": 32
+        },
         "poNumber": { "type": "string", "maxLength": 80 },
         "note": { "type": "string", "minLength": 1, "maxLength": 1000 },
         "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
@@ -127,7 +134,7 @@
     },
     "WorkspacePreferences": {
       "title": "WorkspacePreferences",
-      "description": "User-scoped reconciliation thresholds and export preferences",
+      "description": "User-scoped reconciliation thresholds, export preferences, and automated alert routing",
       "type": "object",
       "properties": {
         "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
@@ -137,10 +144,41 @@
         "duplicateCheckEnabled": { "type": "boolean" },
         "requireManagerSignOffAbove": { "type": "number" },
         "exportFormat": { "type": "string", "enum": ["csv", "excel-csv"], "maxLength": 24 },
+        "autoNotifyOnException": { "type": "boolean" },
+        "defaultAccountManagerName": { "type": "string", "maxLength": 120 },
+        "defaultAccountManagerEmail": { "type": "string", "format": "email", "maxLength": 160 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerUid", "organizationName", "varianceTolerancePercent", "autoApproveThreshold", "duplicateCheckEnabled", "requireManagerSignOffAbove", "exportFormat", "createdAt", "updatedAt"]
+    },
+    "EmailNotification": {
+      "title": "EmailNotification",
+      "description": "Automated account manager summary email log for Exception and Pending Reconciliation transitions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "invoiceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "vendor": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "amount": { "type": "number" },
+        "triggerStatus": { "type": "string", "enum": ["Exception", "Pending Reconciliation"], "maxLength": 32 },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "recipientEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "summaryText": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "deliveryChannel": { "type": "string", "enum": ["gmail", "smtp", "in-app-queue"], "maxLength": 24 },
+        "deliveryStatus": { "type": "string", "enum": ["Sent", "Pending Confirmation", "Failed", "Queued"], "maxLength": 32 },
+        "triggeredBy": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAtLabel": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sentAtLabel": { "type": "string", "maxLength": 64 },
+        "gmailMessageId": { "type": "string", "maxLength": 128 },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "invoiceId", "invoiceNumber", "vendor", "amount", "triggerStatus", "recipientName", "recipientEmail", "subject", "summaryText", "deliveryChannel", "deliveryStatus", "triggeredBy", "createdAtLabel", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -171,6 +209,10 @@
     "/users/{userId}/settings/{settingId}": {
       "schema": { "$ref": "#/entities/WorkspacePreferences" },
       "description": "Reconciliation rules and workspace settings"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/EmailNotification" },
+      "description": "Automated email notification dispatch log for assigned account managers"
     }
   }
 }

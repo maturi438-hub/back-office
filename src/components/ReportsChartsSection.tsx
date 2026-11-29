@@ -68,9 +68,16 @@ export const ReportsChartsSection: React.FC<ReportsChartsSectionProps> = ({ invo
     const liveMissingPo = invoices.filter((i) => i.status === 'Missing PO').length;
     const liveDuplicate = invoices.filter((i) => i.status === 'Duplicate').length;
     const liveLowOcr = invoices.filter((i) => i.status === 'Low OCR').length;
+    const liveException = invoices.filter((i) => i.status === 'Exception').length;
+    const livePendingRec = invoices.filter((i) => i.status === 'Pending Reconciliation').length;
 
     const cloned = THIRTY_DAY_STATUS_TRENDS.map((point, idx) => {
-      if (idx !== THIRTY_DAY_STATUS_TRENDS.length - 1) return point;
+      if (idx !== THIRTY_DAY_STATUS_TRENDS.length - 1) {
+        return {
+          ...point,
+          escalated: 0,
+        };
+      }
       return {
         ...point,
         matched: Math.max(0, point.matched + (liveMatched - 3)),
@@ -78,6 +85,7 @@ export const ReportsChartsSection: React.FC<ReportsChartsSectionProps> = ({ invo
         missingPo: Math.max(0, point.missingPo + (liveMissingPo - 1)),
         duplicate: Math.max(0, point.duplicate + (liveDuplicate - 1)),
         lowOcr: Math.max(0, point.lowOcr + (liveLowOcr - 1) + Math.min(addedCount, 0)),
+        escalated: liveException + livePendingRec,
       };
     });
 
@@ -91,6 +99,8 @@ export const ReportsChartsSection: React.FC<ReportsChartsSectionProps> = ({ invo
       'Missing PO': invoices.filter((i) => i.status === 'Missing PO').length,
       Duplicate: invoices.filter((i) => i.status === 'Duplicate').length,
       'Low OCR': invoices.filter((i) => i.status === 'Low OCR').length,
+      Exception: invoices.filter((i) => i.status === 'Exception').length,
+      'Pending Reconciliation': invoices.filter((i) => i.status === 'Pending Reconciliation').length,
     };
 
     return [
@@ -99,13 +109,15 @@ export const ReportsChartsSection: React.FC<ReportsChartsSectionProps> = ({ invo
       { name: 'Missing PO', value: counts['Missing PO'], color: '#635BFF' },
       { name: 'Duplicate', value: counts.Duplicate, color: '#EF4444' },
       { name: 'Low OCR', value: counts['Low OCR'], color: '#94A3B8' },
+      { name: 'Exception', value: counts.Exception, color: '#FB7185' },
+      { name: 'Pending Reconciliation', value: counts['Pending Reconciliation'], color: '#38BDF8' },
     ].filter((item) => item.value > 0);
   }, [invoices]);
 
   const periodTotals = useMemo(() => {
     const matched = trendData.reduce((acc, d) => acc + d.matched, 0);
     const exceptions = trendData.reduce(
-      (acc, d) => acc + d.mismatch + d.missingPo + d.duplicate + d.lowOcr,
+      (acc, d) => acc + d.mismatch + d.missingPo + d.duplicate + d.lowOcr + d.escalated,
       0,
     );
     const total = matched + exceptions;
@@ -241,6 +253,14 @@ export const ReportsChartsSection: React.FC<ReportsChartsSectionProps> = ({ invo
                   strokeWidth={2}
                   fill="none"
                 />
+                <Area
+                  type="monotone"
+                  dataKey="escalated"
+                  name="Exception / Pending Rec"
+                  stroke="#38BDF8"
+                  strokeWidth={2}
+                  fill="none"
+                />
               </AreaChart>
             ) : (
               <BarChart data={trendData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
@@ -268,7 +288,8 @@ export const ReportsChartsSection: React.FC<ReportsChartsSectionProps> = ({ invo
                 <Bar dataKey="matched" name="Matched" stackId="status" fill="#22C55E" />
                 <Bar dataKey="mismatch" name="Amount Mismatch" stackId="status" fill="#F59E0B" />
                 <Bar dataKey="missingPo" name="Missing PO" stackId="status" fill="#635BFF" />
-                <Bar dataKey="duplicate" name="Duplicate" stackId="status" fill="#EF4444" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="duplicate" name="Duplicate" stackId="status" fill="#EF4444" />
+                <Bar dataKey="escalated" name="Exception / Pending Rec" stackId="status" fill="#38BDF8" radius={[3, 3, 0, 0]} />
               </BarChart>
             )}
           </ResponsiveContainer>

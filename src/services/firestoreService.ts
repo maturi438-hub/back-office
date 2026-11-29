@@ -21,6 +21,7 @@ import { app, auth } from './googleAuth';
 import type {
   AuditLogEntry,
   ChatMessage,
+  EmailNotificationRecord,
   Invoice,
   PurchaseOrder,
   WorkspaceSettings,
@@ -28,11 +29,13 @@ import type {
 import {
   INITIAL_AUDIT_LOGS,
   INITIAL_INVOICES,
+  INITIAL_NOTIFICATIONS,
   INITIAL_PURCHASE_ORDERS,
   INITIAL_SETTINGS,
 } from '../shared/seedData';
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const firestoreDatabaseId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
+export const db = firestoreDatabaseId ? getFirestore(app, firestoreDatabaseId) : getFirestore(app);
 
 export enum OperationType {
   CREATE = 'create',
@@ -160,6 +163,12 @@ function buildInvoicePayload(uid: string, inv: Invoice, includeCreatedAt: boolea
   if (inv.resolvedBy) {
     payload.resolvedBy = String(inv.resolvedBy).slice(0, 120);
   }
+  if (inv.assignedManager) {
+    payload.assignedManager = String(inv.assignedManager).slice(0, 120);
+  }
+  if (inv.assignedManagerEmail && inv.assignedManagerEmail.trim().length >= 3) {
+    payload.assignedManagerEmail = String(inv.assignedManagerEmail).trim().slice(0, 160);
+  }
 
   return { safeId, payload };
 }
@@ -207,6 +216,43 @@ function buildAuditLogPayload(uid: string, log: AuditLogEntry) {
   if (log.poNumber) {
     payload.poNumber = String(log.poNumber).slice(0, 80);
   }
+  return { safeId, payload };
+}
+
+function buildNotificationPayload(uid: string, notif: EmailNotificationRecord, includeCreatedAt: boolean) {
+  const safeId = sanitizeId(notif.id, 'notif');
+  const payload: Record<string, unknown> = {
+    id: safeId,
+    ownerUid: uid,
+    invoiceId: String(notif.invoiceId || 'inv-unknown').slice(0, 128),
+    invoiceNumber: String(notif.invoiceNumber || 'INV-UNKNOWN').slice(0, 80),
+    vendor: String(notif.vendor || 'Unknown Vendor').slice(0, 160),
+    amount: Math.max(0, Number(notif.amount) || 0),
+    triggerStatus: notif.triggerStatus === 'Pending Reconciliation' ? 'Pending Reconciliation' : 'Exception',
+    recipientName: String(notif.recipientName || 'Account Manager').slice(0, 120),
+    recipientEmail: String(notif.recipientEmail || 'manager@northstarops.io').trim().slice(0, 160),
+    subject: String(notif.subject || 'Invoice Escalation Alert').slice(0, 240),
+    summaryText: String(notif.summaryText || 'Invoice requires attention.').slice(0, 4000),
+    deliveryChannel: notif.deliveryChannel,
+    deliveryStatus: notif.deliveryStatus,
+    triggeredBy: String(notif.triggeredBy || 'Workspace Reviewer').slice(0, 120),
+    createdAtLabel: String(notif.createdAtLabel || 'Nov 28, 2026 · 09:00').slice(0, 64),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (includeCreatedAt) {
+    payload.createdAt = serverTimestamp();
+  }
+  if (notif.sentAtLabel) {
+    payload.sentAtLabel = String(notif.sentAtLabel).slice(0, 64);
+  }
+  if (notif.gmailMessageId) {
+    payload.gmailMessageId = String(notif.gmailMessageId).slice(0, 128);
+  }
+  if (notif.errorMessage) {
+    payload.errorMessage = String(notif.errorMessage).slice(0, 500);
+  }
+
   return { safeId, payload };
 }
 
@@ -279,6 +325,9 @@ export async function ensureUserWorkspaceInFirestore(user: User, organizationNam
         duplicateCheckEnabled: INITIAL_SETTINGS.duplicateCheckEnabled,
         requireManagerSignOffAbove: INITIAL_SETTINGS.requireManagerSignOffAbove,
         exportFormat: INITIAL_SETTINGS.exportFormat,
+        autoNotifyOnException: Boolean(INITIAL_SETTINGS.autoNotifyOnException ?? true),
+        defaultAccountManagerName: String(INITIAL_SETTINGS.defaultAccountManagerName || 'Priya Nair').slice(0, 120),
+        defaultAccountManagerEmail: String(INITIAL_SETTINGS.defaultAccountManagerEmail || 'priya.nair@northstarops.io').slice(0, 160),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -308,6 +357,10 @@ export async function ensureUserWorkspaceInFirestore(user: User, organizationNam
       INITIAL_AUDIT_LOGS.forEach((log) => {
         const { safeId, payload } = buildAuditLogPayload(uid, log);
         batch.set(doc(db, 'users', uid, 'auditLogs', safeId), payload);
+      });
+      INITIAL_NOTIFICATIONS.forEach((notif) => {
+        const { safeId, payload } = buildNotificationPayload(uid, notif, true);
+        batch.set(doc(db, 'users', uid, 'notifications', safeId), payload);
       });
       await batch.commit();
     } else if (hasLegacyUsdSeed) {
@@ -353,6 +406,7 @@ export function subscribeToUserWorkspace(
     onPurchaseOrders: (items: PurchaseOrder[]) => void;
     onAuditLogs: (items: AuditLogEntry[]) => void;
     onChatMessages: (items: ChatMessage[]) => void;
+    onNotifications: (items: EmailNotificationRecord[]) => void;
     onSettings: (settings: WorkspaceSettings) => void;
   },
 ): () => void {
@@ -382,6 +436,8 @@ export function subscribeToUserWorkspace(
             ocrConfidence: Number(data.ocrConfidence) || 95,
             reviewerNote: typeof data.reviewerNote === 'string' ? data.reviewerNote : undefined,
             resolvedBy: typeof data.resolvedBy === 'string' ? data.resolvedBy : undefined,
+            assignedManager: typeof data.assignedManager === 'string' ? data.assignedManager : undefined,
+            assignedManagerEmail: typeof data.assignedManagerEmail === 'string' ? data.assignedManagerEmail : undefined,
             lineItems: Array.isArray(data.lineItems) ? data.lineItems : [],
           };
         });
@@ -480,6 +536,43 @@ export function subscribeToUserWorkspace(
     ),
   );
 
+  const notificationsPath = `users/${uid}/notifications`;
+  unsubscribers.push(
+    onSnapshot(
+      query(collection(db, 'users', uid, 'notifications'), orderBy('createdAt', 'desc')),
+      (snapshot) => {
+        const items: EmailNotificationRecord[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: String(data.id || d.id),
+            invoiceId: String(data.invoiceId || ''),
+            invoiceNumber: String(data.invoiceNumber || ''),
+            vendor: String(data.vendor || ''),
+            amount: Number(data.amount) || 0,
+            triggerStatus: data.triggerStatus,
+            recipientName: String(data.recipientName || ''),
+            recipientEmail: String(data.recipientEmail || ''),
+            subject: String(data.subject || ''),
+            summaryText: String(data.summaryText || ''),
+            deliveryChannel: data.deliveryChannel,
+            deliveryStatus: data.deliveryStatus,
+            triggeredBy: String(data.triggeredBy || ''),
+            createdAtLabel: String(data.createdAtLabel || ''),
+            sentAtLabel: typeof data.sentAtLabel === 'string' ? data.sentAtLabel : undefined,
+            gmailMessageId: typeof data.gmailMessageId === 'string' ? data.gmailMessageId : undefined,
+            errorMessage: typeof data.errorMessage === 'string' ? data.errorMessage : undefined,
+          };
+        });
+        if (items.length > 0) {
+          callbacks.onNotifications(items);
+        }
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, notificationsPath);
+      },
+    ),
+  );
+
   const settingsPath = `users/${uid}/settings/preferences`;
   unsubscribers.push(
     onSnapshot(
@@ -494,6 +587,18 @@ export function subscribeToUserWorkspace(
             duplicateCheckEnabled: Boolean(data.duplicateCheckEnabled),
             requireManagerSignOffAbove: Number(data.requireManagerSignOffAbove) ?? INITIAL_SETTINGS.requireManagerSignOffAbove,
             exportFormat: data.exportFormat === 'excel-csv' ? 'excel-csv' : 'csv',
+            autoNotifyOnException:
+              typeof data.autoNotifyOnException === 'boolean'
+                ? data.autoNotifyOnException
+                : INITIAL_SETTINGS.autoNotifyOnException,
+            defaultAccountManagerName:
+              typeof data.defaultAccountManagerName === 'string'
+                ? data.defaultAccountManagerName
+                : INITIAL_SETTINGS.defaultAccountManagerName,
+            defaultAccountManagerEmail:
+              typeof data.defaultAccountManagerEmail === 'string'
+                ? data.defaultAccountManagerEmail
+                : INITIAL_SETTINGS.defaultAccountManagerEmail,
           });
         }
       },
@@ -529,6 +634,12 @@ export async function updateInvoiceResolutionInFirestore(uid: string, invoice: I
       resolvedBy: String(invoice.resolvedBy || 'Workspace Reviewer').slice(0, 120),
       updatedAt: serverTimestamp(),
     };
+    if (invoice.assignedManager) {
+      updateData.assignedManager = String(invoice.assignedManager).slice(0, 120);
+    }
+    if (invoice.assignedManagerEmail && invoice.assignedManagerEmail.trim().length >= 3) {
+      updateData.assignedManagerEmail = String(invoice.assignedManagerEmail).trim().slice(0, 160);
+    }
     if (invoice.exceptionCategory) {
       updateData.exceptionCategory = invoice.exceptionCategory;
     } else {
@@ -630,18 +741,70 @@ export async function clearChatMessagesInFirestore(uid: string): Promise<void> {
   }
 }
 
+export async function createNotificationInFirestore(
+  uid: string,
+  notification: EmailNotificationRecord,
+): Promise<void> {
+  const { safeId, payload } = buildNotificationPayload(uid, notification, true);
+  const path = `users/${uid}/notifications/${safeId}`;
+  try {
+    await setDoc(doc(db, 'users', uid, 'notifications', safeId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateNotificationInFirestore(
+  uid: string,
+  notification: EmailNotificationRecord,
+): Promise<void> {
+  const safeId = sanitizeId(notification.id, 'notif');
+  const path = `users/${uid}/notifications/${safeId}`;
+  try {
+    const updateData: Record<string, unknown> = {
+      deliveryChannel: notification.deliveryChannel,
+      deliveryStatus: notification.deliveryStatus,
+      recipientName: String(notification.recipientName || 'Account Manager').slice(0, 120),
+      recipientEmail: String(notification.recipientEmail || 'manager@northstarops.io').trim().slice(0, 160),
+      updatedAt: serverTimestamp(),
+    };
+    if (notification.sentAtLabel) {
+      updateData.sentAtLabel = String(notification.sentAtLabel).slice(0, 64);
+    }
+    if (notification.gmailMessageId) {
+      updateData.gmailMessageId = String(notification.gmailMessageId).slice(0, 128);
+    }
+    if (notification.errorMessage) {
+      updateData.errorMessage = String(notification.errorMessage).slice(0, 500);
+    } else {
+      updateData.errorMessage = deleteField();
+    }
+    await updateDoc(doc(db, 'users', uid, 'notifications', safeId), updateData);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function saveSettingsInFirestore(uid: string, settings: WorkspaceSettings): Promise<void> {
   const path = `users/${uid}/settings/preferences`;
   try {
-    await updateDoc(doc(db, 'users', uid, 'settings', 'preferences'), {
+    const updateData: Record<string, unknown> = {
       organizationName: String(settings.organizationName).slice(0, 160),
       varianceTolerancePercent: Number(settings.varianceTolerancePercent),
       autoApproveThreshold: Number(settings.autoApproveThreshold),
       duplicateCheckEnabled: Boolean(settings.duplicateCheckEnabled),
       requireManagerSignOffAbove: Number(settings.requireManagerSignOffAbove),
       exportFormat: settings.exportFormat === 'excel-csv' ? 'excel-csv' : 'csv',
+      autoNotifyOnException: Boolean(settings.autoNotifyOnException ?? true),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (settings.defaultAccountManagerName) {
+      updateData.defaultAccountManagerName = String(settings.defaultAccountManagerName).slice(0, 120);
+    }
+    if (settings.defaultAccountManagerEmail && settings.defaultAccountManagerEmail.trim().length >= 3) {
+      updateData.defaultAccountManagerEmail = String(settings.defaultAccountManagerEmail).trim().slice(0, 160);
+    }
+    await updateDoc(doc(db, 'users', uid, 'settings', 'preferences'), updateData);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
