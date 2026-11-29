@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppRoute } from '../types';
+import { submitSalesInquiryApi } from '../services/api';
 
 interface LandingPageProps {
   onNavigate: (route: AppRoute) => void;
@@ -29,11 +30,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [imgError, setImgError] = useState(false);
   const [salesModalOpen, setSalesModalOpen] = useState(false);
   const [salesSubmitted, setSalesSubmitted] = useState(false);
+  const [salesSubmitting, setSalesSubmitting] = useState(false);
+  const [salesError, setSalesError] = useState<string | null>(null);
   const [salesForm, setSalesForm] = useState({ name: '', email: '', company: '', volume: '1,000 - 10,000 / mo' });
 
-  const handleSalesSubmit = (e: React.FormEvent) => {
+  const handleSalesSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSalesSubmitted(true);
+    setSalesError(null);
+    setSalesSubmitting(true);
+    try {
+      await submitSalesInquiryApi(salesForm);
+      setSalesSubmitted(true);
+    } catch (err: unknown) {
+      setSalesError(err instanceof Error ? err.message : 'Unable to submit inquiry.');
+    } finally {
+      setSalesSubmitting(false);
+    }
   };
 
   return (
@@ -245,7 +257,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div className="bg-surface-container border border-outline-variant rounded-md p-4 flex flex-col justify-between gap-2">
                   <span className="text-xs font-medium text-on-surface-variant">Potential Duplicate Invoices</span>
                   <p className="text-2xl font-semibold text-error tabular-nums">19</p>
-                  <span className="font-mono text-xs text-on-surface-variant tabular-nums">$42,180.00 Flagged</span>
+                  <span className="font-mono text-xs text-on-surface-variant tabular-nums">₹35,85,300.00 Flagged</span>
                 </div>
 
                 <div className="bg-surface-container border border-outline-variant rounded-md p-4 flex flex-col justify-between gap-2">
@@ -427,7 +439,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div className="flex flex-col gap-4">
                   <h3 className="text-lg font-semibold text-on-surface">Starter</h3>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-semibold text-on-surface tabular-nums">$149</span>
+                    <span className="text-3xl font-semibold text-on-surface tabular-nums">₹12,499</span>
                     <span className="text-xs text-on-surface-variant">/ month</span>
                   </div>
                   <ul className="flex flex-col gap-2.5 text-sm text-on-surface-variant">
@@ -454,7 +466,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <span className="text-xs font-semibold text-on-primary-container whitespace-nowrap">Most Popular</span>
                   </div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-semibold text-on-surface tabular-nums">$399</span>
+                    <span className="text-3xl font-semibold text-on-surface tabular-nums">₹33,999</span>
                     <span className="text-xs text-on-surface-variant">/ month</span>
                   </div>
                   <ul className="flex flex-col gap-2.5 text-sm text-on-surface-variant">
@@ -616,11 +628,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <option>50,000+ / mo</option>
                   </select>
                 </div>
+                {salesError && (
+                  <p className="text-xs text-error">{salesError}</p>
+                )}
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded bg-primary text-on-primary hover:bg-primary/90 text-sm font-medium cursor-pointer"
+                  disabled={salesSubmitting}
+                  className="w-full py-2.5 rounded bg-primary text-on-primary hover:bg-primary/90 disabled:opacity-60 text-sm font-medium cursor-pointer"
                 >
-                  Request Custom Quote
+                  {salesSubmitting ? 'Submitting...' : 'Request Custom Quote'}
                 </button>
               </form>
             )}

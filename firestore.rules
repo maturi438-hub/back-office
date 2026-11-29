@@ -1,0 +1,312 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'maturi438@gmail.com'
+      );
+    }
+
+    function userDocExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // 3. Entity Validation Blueprints (No existing()/diff() inside helpers)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'initials', 'role', 'organization', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'initials', 'role', 'organization', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.initials is string && data.initials.size() >= 1 && data.initials.size() <= 8
+        && data.role is string && data.role in ['Admin', 'Finance Manager', 'Employee'] && data.role.size() <= 32
+        && data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLineItems(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 25
+        && items[0] is map
+        && items[0].keys().hasAll(['description', 'quantity', 'unitPrice', 'total'])
+        && items[0].keys().hasOnly(['description', 'quantity', 'unitPrice', 'total'])
+        && items[0].description is string && items[0].description.size() <= 240
+        && items[0].quantity is number
+        && items[0].unitPrice is number
+        && items[0].total is number;
+    }
+
+    function isValidInvoice(data, userId, invoiceId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'invoiceNumber', 'vendor', 'invoiceDate', 'dueDate', 'poNumber', 'subtotal', 'gst', 'amount', 'status', 'ocrConfidence', 'lineItems', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'invoiceNumber', 'vendor', 'invoiceDate', 'dueDate', 'poNumber', 'subtotal', 'gst', 'amount', 'poAmount', 'paymentId', 'status', 'exceptionCategory', 'ocrConfidence', 'reviewerNote', 'resolvedBy', 'lineItems', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == invoiceId && data.id.size() <= 128
+        && data.ownerUid is string && data.ownerUid == userId && data.ownerUid.size() <= 128
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 80
+        && data.vendor is string && data.vendor.size() >= 1 && data.vendor.size() <= 160
+        && data.invoiceDate is string && data.invoiceDate.size() >= 1 && data.invoiceDate.size() <= 64
+        && data.dueDate is string && data.dueDate.size() >= 1 && data.dueDate.size() <= 64
+        && data.poNumber is string && data.poNumber.size() <= 80
+        && data.subtotal is number && data.subtotal >= 0
+        && data.gst is number && data.gst >= 0
+        && data.amount is number && data.amount >= 0
+        && (!('poAmount' in data) || data.poAmount is number)
+        && (!('paymentId' in data) || (data.paymentId is string && data.paymentId.size() <= 80))
+        && data.status is string && data.status in ['Matched', 'Mismatch', 'Duplicate', 'Missing PO', 'Low OCR'] && data.status.size() <= 32
+        && (!('exceptionCategory' in data) || (data.exceptionCategory is string && data.exceptionCategory in ['Amount Mismatch', 'Missing Purchase Order', 'Duplicate Invoice Number', 'Low OCR Confidence'] && data.exceptionCategory.size() <= 64))
+        && data.ocrConfidence is number && data.ocrConfidence >= 0 && data.ocrConfidence <= 100
+        && (!('reviewerNote' in data) || (data.reviewerNote is string && data.reviewerNote.size() <= 1000))
+        && (!('resolvedBy' in data) || (data.resolvedBy is string && data.resolvedBy.size() <= 120))
+        && isValidLineItems(data.lineItems)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPurchaseOrder(data, userId, poId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'poNumber', 'vendor', 'issuedDate', 'department', 'authorizedAmount', 'billedAmount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'poNumber', 'vendor', 'issuedDate', 'department', 'authorizedAmount', 'billedAmount', 'status', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == poId && data.id.size() <= 128
+        && data.ownerUid is string && data.ownerUid == userId && data.ownerUid.size() <= 128
+        && data.poNumber is string && data.poNumber.size() >= 1 && data.poNumber.size() <= 80
+        && data.vendor is string && data.vendor.size() >= 1 && data.vendor.size() <= 160
+        && data.issuedDate is string && data.issuedDate.size() >= 1 && data.issuedDate.size() <= 64
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
+        && data.authorizedAmount is number && data.authorizedAmount >= 0
+        && data.billedAmount is number && data.billedAmount >= 0
+        && data.status is string && data.status in ['Open', 'Matched', 'Variance', 'Closed'] && data.status.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, userId, auditId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'timestamp', 'invoiceId', 'invoiceNumber', 'vendor', 'action', 'newStatus', 'note', 'actorName', 'actorRole', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'timestamp', 'invoiceId', 'invoiceNumber', 'vendor', 'action', 'previousStatus', 'newStatus', 'poNumber', 'note', 'actorName', 'actorRole', 'createdAt'])
+        && data.id is string && data.id == auditId && data.id.size() <= 128
+        && data.ownerUid is string && data.ownerUid == userId && data.ownerUid.size() <= 128
+        && data.timestamp is string && data.timestamp.size() >= 1 && data.timestamp.size() <= 64
+        && data.invoiceId is string && data.invoiceId.size() >= 1 && data.invoiceId.size() <= 128
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 80
+        && data.vendor is string && data.vendor.size() >= 1 && data.vendor.size() <= 160
+        && data.action is string && data.action in ['Approved & Matched', 'Status Changed', 'Duplicate Flagged', 'Note Updated', 'Invoice Extracted', 'Sheet Imported'] && data.action.size() <= 48
+        && (!('previousStatus' in data) || (data.previousStatus is string && data.previousStatus.size() <= 32))
+        && data.newStatus is string && data.newStatus in ['Matched', 'Mismatch', 'Duplicate', 'Missing PO', 'Low OCR'] && data.newStatus.size() <= 32
+        && (!('poNumber' in data) || (data.poNumber is string && data.poNumber.size() <= 80))
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 1000
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.actorRole is string && data.actorRole in ['Admin', 'Finance Manager', 'Employee', 'AI Pipeline'] && data.actorRole.size() <= 32
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGroundingSources(sources) {
+      return sources is list
+        && sources.size() <= 10
+        && (sources.size() == 0 || (
+          sources[0] is map
+          && sources[0].keys().hasAll(['title', 'uri'])
+          && sources[0].keys().hasOnly(['title', 'uri'])
+          && sources[0].title is string && sources[0].title.size() <= 200
+          && sources[0].uri is string && sources[0].uri.size() <= 500
+        ));
+    }
+
+    function isValidChatMessage(data, userId, messageId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'role', 'text', 'mode', 'timestampLabel', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'role', 'text', 'modelUsed', 'mode', 'timestampLabel', 'groundingSources', 'createdAt'])
+        && data.id is string && data.id == messageId && data.id.size() <= 128
+        && data.ownerUid is string && data.ownerUid == userId && data.ownerUid.size() <= 128
+        && data.role is string && data.role in ['user', 'assistant'] && data.role.size() <= 16
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 8000
+        && (!('modelUsed' in data) || (data.modelUsed is string && data.modelUsed.size() <= 64))
+        && data.mode is string && data.mode in ['general', 'fast', 'search', 'deep'] && data.mode.size() <= 24
+        && data.timestampLabel is string && data.timestampLabel.size() >= 1 && data.timestampLabel.size() <= 64
+        && (!('groundingSources' in data) || isValidGroundingSources(data.groundingSources))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkspaceSettings(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'organizationName', 'varianceTolerancePercent', 'autoApproveThreshold', 'duplicateCheckEnabled', 'requireManagerSignOffAbove', 'exportFormat', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'organizationName', 'varianceTolerancePercent', 'autoApproveThreshold', 'duplicateCheckEnabled', 'requireManagerSignOffAbove', 'exportFormat', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid == userId && data.ownerUid.size() <= 128
+        && data.organizationName is string && data.organizationName.size() >= 1 && data.organizationName.size() <= 160
+        && data.varianceTolerancePercent is number && data.varianceTolerancePercent >= 0 && data.varianceTolerancePercent <= 50
+        && data.autoApproveThreshold is number && data.autoApproveThreshold >= 50 && data.autoApproveThreshold <= 100
+        && data.duplicateCheckEnabled is bool
+        && data.requireManagerSignOffAbove is number && data.requireManagerSignOffAbove >= 0
+        && data.exportFormat is string && data.exportFormat in ['csv', 'excel-csv'] && data.exportFormat.size() <= 24
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (isOwner(userId) && incoming().role in ['Finance Manager', 'Employee']));
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'initials', 'organization', 'updatedAt']))
+        );
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && docId == 'info'
+          && isValidPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin());
+        allow update: if isValidId(userId) && docId == 'info'
+          && isValidPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      }
+
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(userId) && isValidId(invoiceId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+        allow create: if isValidId(userId) && isValidId(invoiceId)
+          && isValidInvoice(incoming(), userId, invoiceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && userDocExists(userId);
+        allow update: if isValidId(userId) && isValidId(invoiceId)
+          && isValidInvoice(incoming(), userId, invoiceId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              existing().status != 'Duplicate' &&
+              (
+                (existing().status == 'Matched' && incoming().status == 'Matched' && incoming().diff(existing()).affectedKeys().hasOnly(['reviewerNote', 'resolvedBy', 'poNumber', 'updatedAt'])) ||
+                (existing().status != 'Matched' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'poNumber', 'reviewerNote', 'resolvedBy', 'exceptionCategory', 'updatedAt']))
+              )
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(invoiceId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /purchaseOrders/{poId} {
+        allow get: if isValidId(userId) && isValidId(poId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+        allow create: if isValidId(userId) && isValidId(poId)
+          && isValidPurchaseOrder(incoming(), userId, poId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && userDocExists(userId);
+        allow update: if isValidId(userId) && isValidId(poId)
+          && isValidPurchaseOrder(incoming(), userId, poId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['billedAmount', 'status', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(poId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /auditLogs/{auditId} {
+        allow get: if isValidId(userId) && isValidId(auditId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+        allow create: if isValidId(userId) && isValidId(auditId)
+          && isValidAuditLog(incoming(), userId, auditId)
+          && incoming().createdAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && userDocExists(userId);
+        allow delete: if isValidId(userId) && isValidId(auditId) && isAdmin();
+      }
+
+      match /chatMessages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+        allow create: if isValidId(userId) && isValidId(messageId)
+          && isValidChatMessage(incoming(), userId, messageId)
+          && incoming().createdAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && userDocExists(userId);
+        allow delete: if isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && settingId == 'preferences' && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && settingId == 'preferences'
+          && isValidWorkspaceSettings(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && userDocExists(userId);
+        allow update: if isValidId(userId) && settingId == 'preferences'
+          && isValidWorkspaceSettings(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['organizationName', 'varianceTolerancePercent', 'autoApproveThreshold', 'duplicateCheckEnabled', 'requireManagerSignOffAbove', 'exportFormat', 'updatedAt']);
+      }
+    }
+  }
+}

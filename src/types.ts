@@ -11,6 +11,7 @@ export type DashboardTab =
   | 'reports'
   | 'google-sheets'
   | 'audit-log'
+  | 'ai-copilot'
   | 'user-management'
   | 'settings';
 
@@ -71,7 +72,7 @@ export interface PaymentRecord {
   invoiceNumber: string;
   poNumber: string;
   paymentDate: string;
-  method: 'ACH Wire' | 'Corporate Card' | 'SEPA Transfer';
+  method: 'NEFT/RTGS Wire' | 'ACH Wire' | 'Corporate Card' | 'SEPA Transfer';
   amount: number;
   status: 'Settled' | 'Pending Approval' | 'Held';
 }
@@ -125,3 +126,21 @@ export interface AuditLogEntry {
   actorName: string;
   actorRole: UserRole | 'AI Pipeline';
 }
+
+export type ChatMode = 'general' | 'fast' | 'search' | 'deep';
+
+export interface GroundingSource {
+  title: string;
+  uri: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  modelUsed?: string;
+  mode: ChatMode;
+  timestampLabel: string;
+  groundingSources?: GroundingSource[];
+}
+

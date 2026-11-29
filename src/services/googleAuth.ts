@@ -16,8 +16,8 @@ export const SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets.readonly',
 ] as const;
 
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-const auth = getAuth(app);
+export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+export const auth = getAuth(app);
 
 const provider = new GoogleAuthProvider();
 SCOPES.forEach((scope) => provider.addScope(scope));
@@ -29,8 +29,10 @@ let cachedAccessToken: string | null = null;
 export const initAuth = (
   onAuthSuccess?: (user: User, token: string) => void,
   onAuthFailure?: () => void,
+  onFirebaseUser?: (user: User | null) => void,
 ) => {
   return onAuthStateChanged(auth, (user: User | null) => {
+    onFirebaseUser?.(user);
     if (user) {
       if (cachedAccessToken) {
         onAuthSuccess?.(user, cachedAccessToken);

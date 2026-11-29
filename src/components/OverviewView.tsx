@@ -54,7 +54,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
     const duplicateBlockedAmount = invoices
       .filter((i) => i.status === 'Duplicate')
-      .reduce((acc, i) => acc + i.amount, 13805); // 13805 + 4615 = $18,420.00 baseline
+      .reduce((acc, i) => acc + i.amount, 1173425); // 1173425 + 391760 = ₹15,65,185.00 baseline
 
     return {
       totalInvoices,
@@ -90,7 +90,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const handleExportCsv = () => {
     downloadCsv(
       'backoffice-ai-recent-invoices.csv',
-      ['Invoice Number', 'Vendor', 'Invoice Date', 'PO Number', 'Amount (USD)', 'Status', 'OCR Confidence'],
+      ['Invoice Number', 'Vendor', 'Invoice Date', 'PO Number', 'Amount (INR)', 'Status', 'OCR Confidence'],
       filteredRecent.map((inv) => [
         inv.invoiceNumber,
         inv.vendor,

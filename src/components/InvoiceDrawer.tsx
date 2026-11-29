@@ -1,11 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Copy, FileCheck2, History, X } from 'lucide-react';
-import { AuditLogEntry, Invoice, InvoiceStatus, PurchaseOrder } from '../types';
+import {
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  FileCheck2,
+  Globe,
+  History,
+  Loader2,
+  X,
+} from 'lucide-react';
+import { AuditLogEntry, GroundingSource, Invoice, InvoiceStatus, PurchaseOrder } from '../types';
 import { formatCurrency } from '../utils/csvExport';
 import { StatusBadge } from './StatusBadge';
+import { AudioRecorderButton } from './AudioRecorderButton';
+import { lookupVendorApi } from '../services/api';
 
 interface InvoiceDrawerProps {
   invoice: Invoice | null;
+  authToken: string | null;
   purchaseOrders: PurchaseOrder[];
   auditLogs: AuditLogEntry[];
   reviewerName: string;
@@ -15,6 +27,7 @@ interface InvoiceDrawerProps {
 
 export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
   invoice,
+  authToken,
   purchaseOrders,
   auditLogs,
   reviewerName,
@@ -23,11 +36,21 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
 }) => {
   const [poInput, setPoInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+
+  const [vendorLookupLoading, setVendorLookupLoading] = useState(false);
+  const [vendorLookupError, setVendorLookupError] = useState<string | null>(null);
+  const [vendorSummary, setVendorSummary] = useState<string | null>(null);
+  const [vendorSources, setVendorSources] = useState<GroundingSource[]>([]);
 
   useEffect(() => {
     if (invoice) {
       setPoInput(invoice.poNumber || '');
       setNoteInput(invoice.reviewerNote || '');
+      setVoiceError(null);
+      setVendorLookupError(null);
+      setVendorSummary(null);
+      setVendorSources([]);
     }
   }, [invoice]);
 
@@ -35,6 +58,25 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
 
   const matchedPo = purchaseOrders.find((p) => p.poNumber === (poInput || invoice.poNumber));
   const variance = matchedPo ? invoice.amount - matchedPo.authorizedAmount : null;
+
+  const handleVendorLookup = async () => {
+    if (!authToken || vendorLookupLoading) return;
+    setVendorLookupLoading(true);
+    setVendorLookupError(null);
+    try {
+      const res = await lookupVendorApi(authToken, {
+        vendor: invoice.vendor,
+        invoiceNumber: invoice.invoiceNumber,
+        amount: invoice.amount,
+      });
+      setVendorSummary(res.summary);
+      setVendorSources(res.groundingSources || []);
+    } catch (err: unknown) {
+      setVendorLookupError(err instanceof Error ? err.message : 'Unable to verify vendor via Google Search.');
+    } finally {
+      setVendorLookupLoading(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/70" role="dialog" aria-modal="true" aria-labelledby="drawer-invoice-title">
@@ -119,7 +161,7 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
                   PO Authorized: <span className="font-mono text-on-surface tabular-nums">{formatCurrency(matchedPo.authorizedAmount)}</span>
                 </span>
                 {variance !== null && Math.abs(variance) < 0.01 ? (
-                  <span className="text-secondary font-medium">Exact Match ($0.00 variance)</span>
+                  <span className="text-secondary font-medium">Exact Match (₹0.00 variance)</span>
                 ) : (
                   <span className="text-warning font-mono tabular-nums">
                     Variance: {variance! > 0 ? '+' : ''}
@@ -129,6 +171,51 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
               </div>
             ) : (
               <p className="text-xs text-warning">No matching Purchase Order linked yet.</p>
+            )}
+          </div>
+
+          {/* Vendor Verification via Google Search Grounding */}
+          <div className="bg-surface-container border border-outline-variant rounded-md p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-medium text-on-surface">Vendor Verification (Google Search)</span>
+                <p className="text-[11px] text-on-surface-variant">
+                  Ground vendor legitimacy with live Google Search via gemini-4-hydrogen
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleVendorLookup}
+                disabled={vendorLookupLoading || !authToken}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-low border border-outline-variant text-xs font-medium text-on-surface hover:border-primary disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                {vendorLookupLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5 text-primary" />}
+                <span>{vendorLookupLoading ? 'Searching...' : 'Verify Vendor'}</span>
+              </button>
+            </div>
+
+            {vendorLookupError && <p className="text-xs text-error">{vendorLookupError}</p>}
+
+            {vendorSummary && (
+              <div className="flex flex-col gap-2 pt-2 border-t border-outline-variant">
+                <p className="text-xs text-on-surface whitespace-pre-wrap leading-relaxed">{vendorSummary}</p>
+                {vendorSources.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {vendorSources.map((src) => (
+                      <a
+                        key={src.uri}
+                        href={src.uri}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container-low border border-outline-variant text-[11px] text-on-primary-container hover:border-primary"
+                      >
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                        <span className="truncate max-w-[180px]">{src.title}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
@@ -157,17 +244,30 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
             </div>
           </div>
 
-          {/* Reviewer Notes */}
+          {/* Reviewer Notes with Voice Dictation */}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="drawer-review-note" className="text-xs font-medium text-on-surface">
-              Audit Trail / Reviewer Commentary
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="drawer-review-note" className="text-xs font-medium text-on-surface">
+                Audit Trail / Reviewer Commentary
+              </label>
+              <AudioRecorderButton
+                authToken={authToken}
+                compact
+                label="Voice Note"
+                onTranscript={(transcript) => {
+                  setVoiceError(null);
+                  setNoteInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+                }}
+                onError={(msg) => setVoiceError(msg)}
+              />
+            </div>
+            {voiceError && <p className="text-xs text-error">{voiceError}</p>}
             <textarea
               id="drawer-review-note"
               rows={3}
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
-              placeholder="Document approval rationale, PO variance notes, or duplicate confirmation..."
+              placeholder="Document approval rationale, PO variance notes, or dictate via microphone..."
               className="rounded bg-surface-container border border-outline-variant px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
             />
           </div>

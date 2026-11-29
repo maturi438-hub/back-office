@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -171,11 +171,12 @@ interface ExtractedDraft {
 }
 
 export const UploadDocumentsView: React.FC<{
+  authToken: string | null;
   existingInvoices: Invoice[];
   purchaseOrders: PurchaseOrder[];
   settings: WorkspaceSettings;
   onAddInvoice: (invoice: Invoice) => void;
-}> = ({ existingInvoices, purchaseOrders, settings, onAddInvoice }) => {
+}> = ({ authToken, existingInvoices, purchaseOrders, settings, onAddInvoice }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<{ name: string; mimeType: string; base64: string } | null>(null);
   const [textContent, setTextContent] = useState<string>(SAMPLE_INVOICE_PRESETS[0].text);
@@ -217,9 +218,13 @@ export const UploadDocumentsView: React.FC<{
     setExtractError(null);
     setSavedSuccess(null);
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authToken) {
+        headers.Authorization = `Bearer ${authToken}`;
+      }
       const res = await fetch('/api/extract-invoice', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           fileName,
           mimeType: selectedFile?.mimeType,
@@ -554,7 +559,7 @@ export const ReconciliationView: React.FC<{
                       {variance === null ? (
                         <span className="text-warning">Unlinked</span>
                       ) : Math.abs(variance) < 0.01 ? (
-                        <span className="text-secondary">$0.00</span>
+                        <span className="text-secondary">₹0.00</span>
                       ) : (
                         <span className="text-warning">
                           {variance > 0 ? '+' : ''}
@@ -677,7 +682,7 @@ export const PurchaseOrdersView: React.FC<{
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="po-amount" className="text-xs font-medium text-on-surface">Authorized Amount ($)</label>
+            <label htmlFor="po-amount" className="text-xs font-medium text-on-surface">Authorized Amount (₹)</label>
             <input
               id="po-amount"
               type="number"
@@ -686,7 +691,7 @@ export const PurchaseOrdersView: React.FC<{
               required
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="11500.00"
+              placeholder="977040.00"
               className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </div>
@@ -914,15 +919,117 @@ export const ExceptionsView: React.FC<{
 /* 7. Reports View */
 export const ReportsView: React.FC<{
   invoices: Invoice[];
+  exportFormat?: 'csv' | 'excel-csv';
   onOpenGoogleSheets?: () => void;
-}> = ({ invoices, onOpenGoogleSheets }) => {
+  onNotify?: (msg: string) => void;
+}> = ({ invoices, exportFormat = 'csv', onOpenGoogleSheets, onNotify }) => {
+  const [statusFilter, setStatusFilter] = useState<'all' | 'exceptions' | InvoiceStatus>('all');
+  const [vendorFilter, setVendorFilter] = useState<string>('all');
+  const [includePoDetails, setIncludePoDetails] = useState(true);
+  const [includeTaxBreakdown, setIncludeTaxBreakdown] = useState(true);
+  const [includeAuditNotes, setIncludeAuditNotes] = useState(true);
+  const [includeLineItems, setIncludeLineItems] = useState(false);
+  const [useExcelBom, setUseExcelBom] = useState(exportFormat === 'excel-csv');
+
+  useEffect(() => {
+    setUseExcelBom(exportFormat === 'excel-csv');
+  }, [exportFormat]);
+
   const totalSpend = useMemo(() => invoices.reduce((sum, i) => sum + i.amount, 0), [invoices]);
   const totalGst = useMemo(() => invoices.reduce((sum, i) => sum + i.gst, 0), [invoices]);
   const exceptionCount = useMemo(() => invoices.filter((i) => i.status !== 'Matched').length, [invoices]);
 
+  const uniqueVendors = useMemo(
+    () => Array.from(new Set(invoices.map((i) => i.vendor))).sort((a, b) => a.localeCompare(b)),
+    [invoices],
+  );
+
+  const filteredInvoices = useMemo(() => {
+    return invoices.filter((inv) => {
+      const matchesStatus =
+        statusFilter === 'all'
+          ? true
+          : statusFilter === 'exceptions'
+            ? inv.status !== 'Matched'
+            : inv.status === statusFilter;
+      const matchesVendor = vendorFilter === 'all' || inv.vendor === vendorFilter;
+      return matchesStatus && matchesVendor;
+    });
+  }, [invoices, statusFilter, vendorFilter]);
+
+  const filteredTotal = useMemo(
+    () => filteredInvoices.reduce((sum, inv) => sum + inv.amount, 0),
+    [filteredInvoices],
+  );
+
+  const exportCustomCsv = () => {
+    if (filteredInvoices.length === 0) {
+      onNotify?.('No invoices match the selected filters to export.');
+      return;
+    }
+
+    const headers: string[] = ['Invoice ID', 'Invoice Number', 'Vendor', 'Invoice Date', 'Due Date', 'Status'];
+    if (includePoDetails) {
+      headers.push('PO Number', 'PO Authorized Amount', 'Payment ID', 'OCR Confidence (%)');
+    }
+    if (includeTaxBreakdown) {
+      headers.push('Subtotal (INR)', 'GST / Tax (INR)', 'Total Amount (INR)');
+    } else {
+      headers.push('Total Amount (INR)');
+    }
+    if (includeAuditNotes) {
+      headers.push('Exception Category', 'Reviewer Note', 'Resolved By');
+    }
+    if (includeLineItems) {
+      headers.push('Line Items Summary');
+    }
+
+    const rows = filteredInvoices.map((inv) => {
+      const row: Array<string | number> = [
+        inv.id,
+        inv.invoiceNumber,
+        inv.vendor,
+        inv.invoiceDate,
+        inv.dueDate,
+        inv.status,
+      ];
+      if (includePoDetails) {
+        row.push(
+          inv.poNumber || 'None',
+          inv.poAmount !== undefined ? inv.poAmount.toFixed(2) : '',
+          inv.paymentId || '',
+          inv.ocrConfidence,
+        );
+      }
+      if (includeTaxBreakdown) {
+        row.push(inv.subtotal.toFixed(2), inv.gst.toFixed(2), inv.amount.toFixed(2));
+      } else {
+        row.push(inv.amount.toFixed(2));
+      }
+      if (includeAuditNotes) {
+        row.push(inv.exceptionCategory || '', inv.reviewerNote || '', inv.resolvedBy || '');
+      }
+      if (includeLineItems) {
+        const summary = inv.lineItems
+          .map((li) => `${li.description} (x${li.quantity}: ₹${li.total.toFixed(2)})`)
+          .join(' | ');
+        row.push(summary);
+      }
+      return row;
+    });
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const scopeSlug = statusFilter === 'all' ? 'all' : statusFilter.toLowerCase().replace(/\s+/g, '-');
+    const filename = `backoffice-ai-invoices-${scopeSlug}-${dateStamp}.csv`;
+
+    downloadCsv(filename, headers, rows, { bom: useExcelBom });
+    onNotify?.(`Exported ${filteredInvoices.length} invoice${filteredInvoices.length === 1 ? '' : 's'} to ${filename}.`);
+  };
+
   const exportFullLedger = () => {
+    const filename = 'backoffice-ai-full-reconciliation-report.csv';
     downloadCsv(
-      'backoffice-ai-full-reconciliation-report.csv',
+      filename,
       ['Invoice Number', 'Vendor', 'Invoice Date', 'Due Date', 'PO Number', 'Subtotal', 'GST', 'Total Amount', 'Status', 'OCR Confidence'],
       invoices.map((i) => [
         i.invoiceNumber,
@@ -936,13 +1043,16 @@ export const ReportsView: React.FC<{
         i.status,
         `${i.ocrConfidence}%`,
       ]),
+      { bom: useExcelBom },
     );
+    onNotify?.(`Exported full ledger (${invoices.length} invoices) to ${filename}.`);
   };
 
   const exportExceptionsReport = () => {
     const exc = invoices.filter((i) => i.status !== 'Matched');
+    const filename = 'backoffice-ai-exceptions-audit.csv';
     downloadCsv(
-      'backoffice-ai-exceptions-audit.csv',
+      filename,
       ['Invoice Number', 'Vendor', 'Amount', 'Exception Category', 'Status', 'Reviewer Note'],
       exc.map((i) => [
         i.invoiceNumber,
@@ -952,7 +1062,9 @@ export const ReportsView: React.FC<{
         i.status,
         i.reviewerNote || '',
       ]),
+      { bom: useExcelBom },
     );
+    onNotify?.(`Exported ${exc.length} exception record${exc.length === 1 ? '' : 's'} to ${filename}.`);
   };
 
   return (
@@ -960,7 +1072,7 @@ export const ReportsView: React.FC<{
       <div>
         <h2 className="text-lg font-semibold text-on-surface">Audit &amp; Reconciliation Reports</h2>
         <p className="text-[13px] text-on-surface-variant">
-          Download structured CSV and Excel-ready audit summaries segmented by status and period
+          Download structured CSV and Excel-ready audit summaries segmented by status, vendor, and ledger fields
         </p>
       </div>
 
@@ -980,6 +1092,187 @@ export const ReportsView: React.FC<{
       </div>
 
       <ReportsChartsSection invoices={invoices} />
+
+      {/* Custom Offline CSV Archive Builder */}
+      <section className="bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col gap-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-outline-variant pb-4">
+          <div>
+            <h3 className="text-base font-semibold text-on-surface">Custom Invoice CSV Export (Offline Archive)</h3>
+            <p className="text-[13px] text-on-surface-variant mt-0.5">
+              Filter records and choose which reconciliation, tax, and audit columns to include for offline bookkeeping.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-right">
+              <span className="text-[11px] text-on-surface-variant block">Matching Selection</span>
+              <span className="font-mono text-sm font-semibold text-on-surface tabular-nums">
+                {filteredInvoices.length} {filteredInvoices.length === 1 ? 'invoice' : 'invoices'} · {formatCurrency(filteredTotal)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={exportCustomCsv}
+              disabled={filteredInvoices.length === 0}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-on-primary hover:bg-primary/90 disabled:opacity-50 text-sm font-medium cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>Export Filtered CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="report-csv-status" className="text-xs font-medium text-on-surface">
+              Invoice Status Scope
+            </label>
+            <select
+              id="report-csv-status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | 'exceptions' | InvoiceStatus)}
+              className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+            >
+              <option value="all">All Invoices ({invoices.length})</option>
+              <option value="Matched">Matched Only</option>
+              <option value="exceptions">All Exceptions ({exceptionCount})</option>
+              <option value="Mismatch">Mismatch</option>
+              <option value="Duplicate">Duplicate</option>
+              <option value="Missing PO">Missing PO</option>
+              <option value="Low OCR">Low OCR</option>
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="report-csv-vendor" className="text-xs font-medium text-on-surface">
+              Vendor Filter
+            </label>
+            <select
+              id="report-csv-vendor"
+              value={vendorFilter}
+              onChange={(e) => setVendorFilter(e.target.value)}
+              className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+            >
+              <option value="all">All Vendors ({uniqueVendors.length})</option>
+              {uniqueVendors.map((vendor) => (
+                <option key={vendor} value={vendor}>
+                  {vendor}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="report-csv-encoding" className="text-xs font-medium text-on-surface">
+              CSV Encoding Format
+            </label>
+            <select
+              id="report-csv-encoding"
+              value={useExcelBom ? 'excel-csv' : 'csv'}
+              onChange={(e) => setUseExcelBom(e.target.value === 'excel-csv')}
+              className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
+            >
+              <option value="csv">Standard RFC-4180 CSV (UTF-8)</option>
+              <option value="excel-csv">Excel-Compatible CSV (UTF-8 BOM)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 pt-1">
+          <span className="text-xs font-medium text-on-surface-variant">Included Columns:</span>
+          <label className="inline-flex items-center gap-2 text-xs text-on-surface cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includePoDetails}
+              onChange={(e) => setIncludePoDetails(e.target.checked)}
+              className="w-3.5 h-3.5 accent-primary"
+            />
+            <span>PO, Payment ID &amp; OCR Score</span>
+          </label>
+          <label className="inline-flex items-center gap-2 text-xs text-on-surface cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeTaxBreakdown}
+              onChange={(e) => setIncludeTaxBreakdown(e.target.checked)}
+              className="w-3.5 h-3.5 accent-primary"
+            />
+            <span>Subtotal &amp; GST Breakdown</span>
+          </label>
+          <label className="inline-flex items-center gap-2 text-xs text-on-surface cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeAuditNotes}
+              onChange={(e) => setIncludeAuditNotes(e.target.checked)}
+              className="w-3.5 h-3.5 accent-primary"
+            />
+            <span>Exception Category &amp; Reviewer Notes</span>
+          </label>
+          <label className="inline-flex items-center gap-2 text-xs text-on-surface cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeLineItems}
+              onChange={(e) => setIncludeLineItems(e.target.checked)}
+              className="w-3.5 h-3.5 accent-primary"
+            />
+            <span>Line Items Summary</span>
+          </label>
+        </div>
+
+        {/* Live CSV Preview */}
+        <div className="bg-surface-container-low border border-outline-variant rounded overflow-hidden">
+          <div className="px-3 py-2 border-b border-outline-variant flex items-center justify-between text-[11px] text-on-surface-variant">
+            <span>Export Preview ({Math.min(5, filteredInvoices.length)} of {filteredInvoices.length} rows)</span>
+            <span className="font-mono">
+              {useExcelBom ? 'UTF-8 with BOM' : 'UTF-8'}
+            </span>
+          </div>
+          {filteredInvoices.length === 0 ? (
+            <div className="p-4 text-xs text-on-surface-variant text-center">
+              No invoices match the selected status and vendor filters.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="border-b border-outline-variant text-on-surface-variant">
+                  <tr>
+                    <th className="py-2 px-3 font-medium">Invoice #</th>
+                    <th className="py-2 px-3 font-medium">Vendor</th>
+                    <th className="py-2 px-3 font-medium">Date</th>
+                    {includePoDetails && <th className="py-2 px-3 font-medium">PO #</th>}
+                    {includeTaxBreakdown && <th className="py-2 px-3 font-medium text-right">GST</th>}
+                    <th className="py-2 px-3 font-medium text-right">Total</th>
+                    <th className="py-2 px-3 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-variant">
+                  {filteredInvoices.slice(0, 5).map((inv) => (
+                    <tr key={inv.id}>
+                      <td className="py-2 px-3 font-mono text-on-surface whitespace-nowrap">{inv.invoiceNumber}</td>
+                      <td className="py-2 px-3 text-on-surface whitespace-nowrap">{inv.vendor}</td>
+                      <td className="py-2 px-3 text-on-surface-variant whitespace-nowrap tabular-nums">{inv.invoiceDate}</td>
+                      {includePoDetails && (
+                        <td className="py-2 px-3 font-mono text-on-surface-variant whitespace-nowrap">
+                          {inv.poNumber || 'None'}
+                        </td>
+                      )}
+                      {includeTaxBreakdown && (
+                        <td className="py-2 px-3 font-mono text-on-surface-variant text-right whitespace-nowrap tabular-nums">
+                          {formatCurrency(inv.gst)}
+                        </td>
+                      )}
+                      <td className="py-2 px-3 font-mono text-on-surface text-right whitespace-nowrap tabular-nums">
+                        {formatCurrency(inv.amount)}
+                      </td>
+                      <td className="py-2 px-3 whitespace-nowrap">
+                        <StatusBadge status={inv.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <article className="bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col justify-between gap-4">

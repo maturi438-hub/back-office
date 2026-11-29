@@ -1,4 +1,4 @@
-import {
+import type {
   AuditLogEntry,
   Invoice,
   PaymentRecord,
@@ -6,7 +6,7 @@ import {
   SessionUser,
   TeamMember,
   WorkspaceSettings,
-} from '../types';
+} from '../types.ts';
 
 export const DEFAULT_SESSION_USER: SessionUser = {
   name: 'Elena Chen',
@@ -24,16 +24,16 @@ export const INITIAL_INVOICES: Invoice[] = [
     invoiceDate: 'Nov 28, 2026',
     dueDate: 'Dec 28, 2026',
     poNumber: 'PO-2026-4102',
-    subtotal: 12982.27,
-    gst: 1298.23,
-    amount: 14280.5,
-    poAmount: 14280.5,
+    subtotal: 1030000.0,
+    gst: 185400.0,
+    amount: 1215400.0,
+    poAmount: 1215400.0,
     paymentId: 'PAY-9921',
     status: 'Matched',
     ocrConfidence: 99,
     lineItems: [
-      { description: 'Cross-border Freight Allocation (West Corridor)', quantity: 14, unitPrice: 780.0, total: 10920.0 },
-      { description: 'Cold-Chain Handling Surcharge', quantity: 1, unitPrice: 2062.27, total: 2062.27 },
+      { description: 'Cross-border Freight Allocation (West Corridor)', quantity: 14, unitPrice: 66300.0, total: 928200.0 },
+      { description: 'Cold-Chain Handling Surcharge', quantity: 1, unitPrice: 101800.0, total: 101800.0 },
     ],
   },
   {
@@ -43,18 +43,18 @@ export const INITIAL_INVOICES: Invoice[] = [
     invoiceDate: 'Nov 27, 2026',
     dueDate: 'Dec 27, 2026',
     poNumber: 'PO-2026-4098',
-    subtotal: 8127.27,
-    gst: 812.73,
-    amount: 8940.0,
-    poAmount: 8400.0,
+    subtotal: 645000.0,
+    gst: 116100.0,
+    amount: 761100.0,
+    poAmount: 715000.0,
     paymentId: 'PAY-9918',
     status: 'Mismatch',
     exceptionCategory: 'Amount Mismatch',
     ocrConfidence: 97,
-    reviewerNote: 'Invoice exceeds PO-2026-4098 by $540.00 due to unapproved compute burst.',
+    reviewerNote: 'Invoice exceeds PO-2026-4098 by ₹46,100.00 due to unapproved compute burst.',
     lineItems: [
-      { description: 'Production GPU Cluster Reservation (Nov)', quantity: 1, unitPrice: 7400.0, total: 7400.0 },
-      { description: 'Egress & Snapshot Storage Overage', quantity: 1, unitPrice: 727.27, total: 727.27 },
+      { description: 'Production GPU Cluster Reservation (Nov)', quantity: 1, unitPrice: 595000.0, total: 595000.0 },
+      { description: 'Egress & Snapshot Storage Overage', quantity: 1, unitPrice: 50000.0, total: 50000.0 },
     ],
   },
   {
@@ -64,16 +64,16 @@ export const INITIAL_INVOICES: Invoice[] = [
     invoiceDate: 'Nov 27, 2026',
     dueDate: 'Dec 27, 2026',
     poNumber: 'PO-2026-4081',
-    subtotal: 4195.45,
-    gst: 419.55,
-    amount: 4615.0,
-    poAmount: 4615.0,
+    subtotal: 332000.0,
+    gst: 59760.0,
+    amount: 391760.0,
+    poAmount: 391760.0,
     status: 'Duplicate',
     exceptionCategory: 'Duplicate Invoice Number',
     ocrConfidence: 98,
     reviewerNote: 'Matches INV-2026-0812 settled on Nov 19, 2026 for identical line items.',
     lineItems: [
-      { description: 'Container Drayage & Port Clearance', quantity: 5, unitPrice: 839.09, total: 4195.45 },
+      { description: 'Container Drayage & Port Clearance', quantity: 5, unitPrice: 66400.0, total: 332000.0 },
     ],
   },
   {
@@ -83,15 +83,15 @@ export const INITIAL_INVOICES: Invoice[] = [
     invoiceDate: 'Nov 26, 2026',
     dueDate: 'Dec 26, 2026',
     poNumber: 'PO-2026-4076',
-    subtotal: 2837.05,
-    gst: 283.7,
-    amount: 3120.75,
-    poAmount: 3120.75,
+    subtotal: 225000.0,
+    gst: 40500.0,
+    amount: 265500.0,
+    poAmount: 265500.0,
     paymentId: 'PAY-9912',
     status: 'Matched',
     ocrConfidence: 96,
     lineItems: [
-      { description: 'Industrial Barcode Scanners (Model BX-4)', quantity: 15, unitPrice: 189.14, total: 2837.05 },
+      { description: 'Industrial Barcode Scanners (Model BX-4)', quantity: 15, unitPrice: 15000.0, total: 225000.0 },
     ],
   },
   {
@@ -101,15 +101,15 @@ export const INITIAL_INVOICES: Invoice[] = [
     invoiceDate: 'Nov 26, 2026',
     dueDate: 'Dec 26, 2026',
     poNumber: '',
-    subtotal: 10454.55,
-    gst: 1045.45,
-    amount: 11500.0,
+    subtotal: 828000.0,
+    gst: 149040.0,
+    amount: 977040.0,
     status: 'Missing PO',
     exceptionCategory: 'Missing Purchase Order',
     ocrConfidence: 95,
     reviewerNote: 'No purchase order reference detected on PDF header.',
     lineItems: [
-      { description: 'Q4 SOX Compliance & Internal Controls Audit', quantity: 40, unitPrice: 261.36, total: 10454.55 },
+      { description: 'Q4 SOX Compliance & Internal Controls Audit', quantity: 40, unitPrice: 20700.0, total: 828000.0 },
     ],
   },
   {
@@ -119,15 +119,15 @@ export const INITIAL_INVOICES: Invoice[] = [
     invoiceDate: 'Nov 25, 2026',
     dueDate: 'Dec 25, 2026',
     poNumber: 'PO-2026-4069',
-    subtotal: 5618.18,
-    gst: 561.82,
-    amount: 6180.0,
-    poAmount: 6180.0,
+    subtotal: 445200.0,
+    gst: 80136.0,
+    amount: 525336.0,
+    poAmount: 525336.0,
     paymentId: 'PAY-9904',
     status: 'Matched',
     ocrConfidence: 99,
     lineItems: [
-      { description: 'Corrugated Shipping Cartons (Pallet x24)', quantity: 24, unitPrice: 234.09, total: 5618.18 },
+      { description: 'Corrugated Shipping Cartons (Pallet x24)', quantity: 24, unitPrice: 18550.0, total: 445200.0 },
     ],
   },
   {
@@ -137,16 +137,16 @@ export const INITIAL_INVOICES: Invoice[] = [
     invoiceDate: 'Nov 24, 2026',
     dueDate: 'Dec 24, 2026',
     poNumber: 'PO-2026-4054',
-    subtotal: 3445.45,
-    gst: 344.55,
-    amount: 3790.0,
-    poAmount: 3790.0,
+    subtotal: 273000.0,
+    gst: 49140.0,
+    amount: 322140.0,
+    poAmount: 322140.0,
     status: 'Low OCR',
     exceptionCategory: 'Low OCR Confidence',
     ocrConfidence: 78,
     reviewerNote: 'Scanned thermal receipt had 78% OCR confidence on unit rate column.',
     lineItems: [
-      { description: 'Warehouse Facility Peak Grid Usage (Nov)', quantity: 1, unitPrice: 3445.45, total: 3445.45 },
+      { description: 'Warehouse Facility Peak Grid Usage (Nov)', quantity: 1, unitPrice: 273000.0, total: 273000.0 },
     ],
   },
   {
@@ -156,37 +156,37 @@ export const INITIAL_INVOICES: Invoice[] = [
     invoiceDate: 'Nov 23, 2026',
     dueDate: 'Dec 23, 2026',
     poNumber: 'PO-2026-4048',
-    subtotal: 6727.27,
-    gst: 672.73,
-    amount: 7400.0,
-    poAmount: 6900.0,
+    subtotal: 533000.0,
+    gst: 95940.0,
+    amount: 628940.0,
+    poAmount: 586500.0,
     status: 'Mismatch',
     exceptionCategory: 'Amount Mismatch',
     ocrConfidence: 94,
-    reviewerNote: 'On-site badge reader installation surcharge ($500) not in original PO.',
+    reviewerNote: 'On-site badge reader installation surcharge (₹42,440.00) not in original PO.',
     lineItems: [
-      { description: '24/7 Perimeter Monitoring Retainer', quantity: 1, unitPrice: 6272.73, total: 6272.73 },
-      { description: 'Hardware Calibration Fee', quantity: 1, unitPrice: 454.54, total: 454.54 },
+      { description: '24/7 Perimeter Monitoring Retainer', quantity: 1, unitPrice: 495000.0, total: 495000.0 },
+      { description: 'Hardware Calibration Fee', quantity: 1, unitPrice: 38000.0, total: 38000.0 },
     ],
   },
 ];
 
 export const INITIAL_PURCHASE_ORDERS: PurchaseOrder[] = [
-  { id: 'po-1', poNumber: 'PO-2026-4102', vendor: 'Northstar Logistics Inc.', issuedDate: 'Nov 12, 2026', department: 'Supply Chain', authorizedAmount: 14280.5, billedAmount: 14280.5, status: 'Matched' },
-  { id: 'po-2', poNumber: 'PO-2026-4098', vendor: 'Apex Cloud Services', issuedDate: 'Nov 10, 2026', department: 'Infrastructure', authorizedAmount: 8400.0, billedAmount: 8940.0, status: 'Variance' },
-  { id: 'po-3', poNumber: 'PO-2026-4081', vendor: 'Meridian Freight Co.', issuedDate: 'Nov 04, 2026', department: 'Logistics', authorizedAmount: 4615.0, billedAmount: 4615.0, status: 'Matched' },
-  { id: 'po-4', poNumber: 'PO-2026-4076', vendor: 'Pacific Hardware Supply', issuedDate: 'Nov 02, 2026', department: 'Warehouse Ops', authorizedAmount: 3120.75, billedAmount: 3120.75, status: 'Matched' },
-  { id: 'po-5', poNumber: 'PO-2026-4069', vendor: 'Harbor Packaging Systems', issuedDate: 'Oct 29, 2026', department: 'Fulfillment', authorizedAmount: 6180.0, billedAmount: 6180.0, status: 'Matched' },
-  { id: 'po-6', poNumber: 'PO-2026-4054', vendor: 'Cascade Energy Partners', issuedDate: 'Oct 22, 2026', department: 'Facilities', authorizedAmount: 3790.0, billedAmount: 3790.0, status: 'Open' },
-  { id: 'po-7', poNumber: 'PO-2026-4048', vendor: 'Atlas Security Systems', issuedDate: 'Oct 18, 2026', department: 'Facilities', authorizedAmount: 6900.0, billedAmount: 7400.0, status: 'Variance' },
+  { id: 'po-1', poNumber: 'PO-2026-4102', vendor: 'Northstar Logistics Inc.', issuedDate: 'Nov 12, 2026', department: 'Supply Chain', authorizedAmount: 1215400.0, billedAmount: 1215400.0, status: 'Matched' },
+  { id: 'po-2', poNumber: 'PO-2026-4098', vendor: 'Apex Cloud Services', issuedDate: 'Nov 10, 2026', department: 'Infrastructure', authorizedAmount: 715000.0, billedAmount: 761100.0, status: 'Variance' },
+  { id: 'po-3', poNumber: 'PO-2026-4081', vendor: 'Meridian Freight Co.', issuedDate: 'Nov 04, 2026', department: 'Logistics', authorizedAmount: 391760.0, billedAmount: 391760.0, status: 'Matched' },
+  { id: 'po-4', poNumber: 'PO-2026-4076', vendor: 'Pacific Hardware Supply', issuedDate: 'Nov 02, 2026', department: 'Warehouse Ops', authorizedAmount: 265500.0, billedAmount: 265500.0, status: 'Matched' },
+  { id: 'po-5', poNumber: 'PO-2026-4069', vendor: 'Harbor Packaging Systems', issuedDate: 'Oct 29, 2026', department: 'Fulfillment', authorizedAmount: 525336.0, billedAmount: 525336.0, status: 'Matched' },
+  { id: 'po-6', poNumber: 'PO-2026-4054', vendor: 'Cascade Energy Partners', issuedDate: 'Oct 22, 2026', department: 'Facilities', authorizedAmount: 322140.0, billedAmount: 322140.0, status: 'Open' },
+  { id: 'po-7', poNumber: 'PO-2026-4048', vendor: 'Atlas Security Systems', issuedDate: 'Oct 18, 2026', department: 'Facilities', authorizedAmount: 586500.0, billedAmount: 628940.0, status: 'Variance' },
 ];
 
 export const INITIAL_PAYMENTS: PaymentRecord[] = [
-  { id: 'pay-1', paymentRef: 'PAY-9921', vendor: 'Northstar Logistics Inc.', invoiceNumber: 'INV-2026-0841', poNumber: 'PO-2026-4102', paymentDate: 'Nov 28, 2026', method: 'ACH Wire', amount: 14280.5, status: 'Settled' },
-  { id: 'pay-2', paymentRef: 'PAY-9918', vendor: 'Apex Cloud Services', invoiceNumber: 'INV-2026-0840', poNumber: 'PO-2026-4098', paymentDate: 'Nov 27, 2026', method: 'Corporate Card', amount: 8400.0, status: 'Held' },
-  { id: 'pay-3', paymentRef: 'PAY-9912', vendor: 'Pacific Hardware Supply', invoiceNumber: 'INV-2026-0838', poNumber: 'PO-2026-4076', paymentDate: 'Nov 26, 2026', method: 'ACH Wire', amount: 3120.75, status: 'Settled' },
-  { id: 'pay-4', paymentRef: 'PAY-9904', vendor: 'Harbor Packaging Systems', invoiceNumber: 'INV-2026-0836', poNumber: 'PO-2026-4069', paymentDate: 'Nov 25, 2026', method: 'ACH Wire', amount: 6180.0, status: 'Settled' },
-  { id: 'pay-5', paymentRef: 'PAY-9897', vendor: 'Meridian Freight Co.', invoiceNumber: 'INV-2026-0812', poNumber: 'PO-2026-4081', paymentDate: 'Nov 19, 2026', method: 'ACH Wire', amount: 4615.0, status: 'Settled' },
+  { id: 'pay-1', paymentRef: 'PAY-9921', vendor: 'Northstar Logistics Inc.', invoiceNumber: 'INV-2026-0841', poNumber: 'PO-2026-4102', paymentDate: 'Nov 28, 2026', method: 'NEFT/RTGS Wire', amount: 1215400.0, status: 'Settled' },
+  { id: 'pay-2', paymentRef: 'PAY-9918', vendor: 'Apex Cloud Services', invoiceNumber: 'INV-2026-0840', poNumber: 'PO-2026-4098', paymentDate: 'Nov 27, 2026', method: 'Corporate Card', amount: 715000.0, status: 'Held' },
+  { id: 'pay-3', paymentRef: 'PAY-9912', vendor: 'Pacific Hardware Supply', invoiceNumber: 'INV-2026-0838', poNumber: 'PO-2026-4076', paymentDate: 'Nov 26, 2026', method: 'NEFT/RTGS Wire', amount: 265500.0, status: 'Settled' },
+  { id: 'pay-4', paymentRef: 'PAY-9904', vendor: 'Harbor Packaging Systems', invoiceNumber: 'INV-2026-0836', poNumber: 'PO-2026-4069', paymentDate: 'Nov 25, 2026', method: 'NEFT/RTGS Wire', amount: 525336.0, status: 'Settled' },
+  { id: 'pay-5', paymentRef: 'PAY-9897', vendor: 'Meridian Freight Co.', invoiceNumber: 'INV-2026-0812', poNumber: 'PO-2026-4081', paymentDate: 'Nov 19, 2026', method: 'NEFT/RTGS Wire', amount: 391760.0, status: 'Settled' },
 ];
 
 export const INITIAL_TEAM_MEMBERS: TeamMember[] = [
@@ -242,7 +242,7 @@ export const INITIAL_SETTINGS: WorkspaceSettings = {
   varianceTolerancePercent: 2.0,
   autoApproveThreshold: 92,
   duplicateCheckEnabled: true,
-  requireManagerSignOffAbove: 5000,
+  requireManagerSignOffAbove: 425000,
   exportFormat: 'csv',
 };
 
@@ -327,12 +327,12 @@ Vendor: Northstar Logistics Inc.
 Purchase Order: PO-2026-4102
 
 Line Items:
-1. Regional Linehaul Dispatch (8 routes @ $1,450.00) = $11,600.00
-2. Automated Pallet Telemetry Fee (1 unit @ $1,382.27) = $1,382.27
+1. Regional Linehaul Dispatch (8 routes @ ₹1,16,025.00) = ₹9,28,200.00
+2. Automated Pallet Telemetry Fee (1 unit @ ₹1,01,800.00) = ₹1,01,800.00
 
-Subtotal: $12,982.27
-GST (10%): $1,298.23
-Total Amount Due: $14,280.50`,
+Subtotal: ₹10,30,000.00
+GST (18%): ₹1,85,400.00
+Total Amount Due: ₹12,15,400.00`,
   },
   {
     id: 'sample-variance',
@@ -346,12 +346,12 @@ Supplier: Apex Cloud Services
 Reference PO: PO-2026-4098
 
 Items:
-- Dedicated Inference Cluster (Monthly) Qty 1 x $7,800.00 = $7,800.00
-- Cross-Region Replication Traffic Qty 1 x $920.00 = $920.00
+- Dedicated Inference Cluster (Monthly) Qty 1 x ₹6,25,000.00 = ₹6,25,000.00
+- Cross-Region Replication Traffic Qty 1 x ₹75,000.00 = ₹75,000.00
 
-Subtotal: $8,720.00
-GST: $872.00
-Total Due: $9,592.00`,
+Subtotal: ₹7,00,000.00
+GST (18%): ₹1,26,000.00
+Total Due: ₹8,26,000.00`,
   },
   {
     id: 'sample-duplicate',
@@ -365,11 +365,11 @@ Vendor: Meridian Freight Co.
 PO Reference: PO-2026-4081
 
 Description:
-Container Drayage & Port Clearance - 5 units @ $839.09 = $4,195.45
+Container Drayage & Port Clearance - 5 units @ ₹66,400.00 = ₹3,32,000.00
 
-Subtotal: $4,195.45
-GST (10%): $419.55
-Total Amount: $4,615.00`,
+Subtotal: ₹3,32,000.00
+GST (18%): ₹59,760.00
+Total Amount: ₹3,91,760.00`,
   },
 ];
 
@@ -398,7 +398,7 @@ export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
     previousStatus: 'Matched',
     newStatus: 'Mismatch',
     poNumber: 'PO-2026-4098',
-    note: 'Invoice exceeds PO-2026-4098 by $540.00 due to unapproved compute burst. Payment PAY-9918 placed on hold pending infrastructure approval.',
+    note: 'Invoice exceeds PO-2026-4098 by ₹46,100.00 due to unapproved compute burst. Payment PAY-9918 placed on hold pending infrastructure approval.',
     actorName: 'Priya Nair',
     actorRole: 'Finance Manager',
   },
@@ -411,7 +411,7 @@ export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
     action: 'Duplicate Flagged',
     newStatus: 'Duplicate',
     poNumber: 'PO-2026-4081',
-    note: 'Matches INV-2026-0812 settled on Nov 19, 2026 for identical line items ($4,615.00). Disbursement blocked.',
+    note: 'Matches INV-2026-0812 settled on Nov 19, 2026 for identical line items (₹3,91,760.00). Disbursement blocked.',
     actorName: 'BackOffice Extraction Engine',
     actorRole: 'AI Pipeline',
   },
@@ -460,9 +460,10 @@ export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
     invoiceNumber: 'INV-2026-0834',
     vendor: 'Atlas Security Systems',
     action: 'Status Changed',
+    previousStatus: 'Matched',
     newStatus: 'Mismatch',
     poNumber: 'PO-2026-4048',
-    note: 'On-site badge reader installation surcharge ($500) not in original PO. Escalated to Facilities lead.',
+    note: 'On-site badge reader installation surcharge (₹42,440.00) not in original PO. Escalated to Facilities lead.',
     actorName: 'Marcus Vance',
     actorRole: 'Admin',
   },

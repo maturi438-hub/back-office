@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Layers, Shield } from 'lucide-react';
-import { AppRoute, SessionUser } from '../types';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Eye, EyeOff, Layers, Loader2, Shield } from 'lucide-react';
+import { AppRoute } from '../types';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface LoginPageProps {
   onNavigate: (route: AppRoute) => void;
-  onSignIn: (user: Partial<SessionUser> & { email: string }) => void;
-  onCreateAccount: (data: { name: string; organization: string; email: string }) => void;
+  onSignIn: (email: string, password: string) => Promise<void>;
+  onCreateAccount: (data: { name: string; organization: string; email: string; password: string }) => Promise<void>;
+  onDemoSignIn: () => Promise<void>;
   onGoogleSignIn: () => Promise<void>;
   isGoogleSigningIn: boolean;
 }
@@ -15,42 +16,65 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onNavigate,
   onSignIn,
   onCreateAccount,
+  onDemoSignIn,
   onGoogleSignIn,
   isGoogleSigningIn,
 }) => {
   const [mode, setMode] = useState<'signin' | 'register'>('signin');
   const [showPassword, setShowPassword] = useState(false);
   const [forgotNotice, setForgotNotice] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [signInEmail, setSignInEmail] = useState('elena.chen@northstarops.io');
-  const [signInPassword, setSignInPassword] = useState('Northstar2026!');
+  const [signInEmail, setSignInEmail] = useState('');
+  const [signInPassword, setSignInPassword] = useState('');
 
   const [regName, setRegName] = useState('');
   const [regOrg, setRegOrg] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
 
-  const handleSignInSubmit = (e: React.FormEvent) => {
+  const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSignIn({ email: signInEmail });
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      await onSignIn(signInEmail, signInPassword);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onCreateAccount({
-      name: regName.trim() || 'Workspace Admin',
-      organization: regOrg.trim() || 'Operations Workspace',
-      email: regEmail.trim(),
-    });
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      await onCreateAccount({
+        name: regName.trim() || 'Workspace Admin',
+        organization: regOrg.trim() || 'Operations Workspace',
+        email: regEmail.trim(),
+        password: regPassword,
+      });
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to create workspace account.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleEntraSso = () => {
-    onSignIn({
-      email: 'elena.chen@northstarops.io',
-      name: 'Elena Chen',
-      role: 'Finance Manager',
-      organization: 'Northstar Enterprise',
-    });
+  const handleDemoAction = async () => {
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      await onDemoSignIn();
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to launch demo workspace.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -98,6 +122,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               onClick={() => {
                 setMode('signin');
                 setForgotNotice(false);
+                setErrorMsg(null);
               }}
               className={`py-2 rounded-sm text-xs font-medium transition-colors cursor-pointer ${
                 mode === 'signin'
@@ -114,6 +139,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               onClick={() => {
                 setMode('register');
                 setForgotNotice(false);
+                setErrorMsg(null);
               }}
               className={`py-2 rounded-sm text-xs font-medium transition-colors cursor-pointer ${
                 mode === 'register'
@@ -124,6 +150,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               Create Account
             </button>
           </div>
+
+          {errorMsg && (
+            <div role="alert" className="rounded bg-error-container/70 border border-error/40 px-3 py-2.5 flex items-start gap-2 text-xs text-on-error-container">
+              <AlertTriangle className="w-4 h-4 text-error shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
 
           {mode === 'signin' ? (
             <form onSubmit={handleSignInSubmit} className="flex flex-col gap-4">
@@ -179,15 +212,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               {forgotNotice && (
                 <div className="rounded bg-secondary-container/60 border border-secondary/30 px-3 py-2 flex items-center gap-2 text-xs text-on-secondary-container">
                   <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
-                  <span>Password reset instructions dispatched to {signInEmail || 'your inbox'}.</span>
+                  <span>Contact your workspace Admin or register a new workspace credential.</span>
                 </div>
               )}
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors text-sm font-medium mt-1 cursor-pointer"
+                disabled={submitting}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors text-sm font-medium mt-1 cursor-pointer"
               >
-                Sign In to Workspace
+                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>Sign In to Workspace</span>
               </button>
             </form>
           ) : (
@@ -255,9 +290,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors text-sm font-medium mt-1 cursor-pointer"
+                disabled={submitting}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors text-sm font-medium mt-1 cursor-pointer"
               >
-                Create Workspace
+                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>Create Workspace</span>
               </button>
             </form>
           )}
@@ -269,21 +306,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <div className="flex-1 h-px bg-outline-variant" />
           </div>
 
-          {/* Official Google Sign-In & Enterprise SSO */}
+          {/* Official Google Sign-In & Demo Workspace */}
           <div className="flex flex-col gap-2.5">
             <GoogleSignInButton
               fullWidth
               onClick={onGoogleSignIn}
-              disabled={isGoogleSigningIn}
+              disabled={isGoogleSigningIn || submitting}
               label={isGoogleSigningIn ? 'Signing in with Google...' : 'Sign in with Google'}
             />
             <button
               type="button"
-              onClick={handleEntraSso}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container-high transition-colors text-xs font-medium cursor-pointer"
+              disabled={submitting}
+              onClick={handleDemoAction}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container-high disabled:opacity-60 transition-colors text-xs font-medium cursor-pointer"
             >
               <Shield className="w-4 h-4" aria-hidden="true" />
-              <span>Microsoft Entra</span>
+              <span>Continue as Demo Finance Manager (Elena Chen)</span>
             </button>
           </div>
         </section>

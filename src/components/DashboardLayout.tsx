@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
+  Bot,
   CreditCard,
   FileCheck2,
   FileSpreadsheet,
@@ -43,6 +44,7 @@ const TAB_TITLES: Record<DashboardTab, string> = {
   reports: 'Reports',
   'google-sheets': 'Google Sheets',
   'audit-log': 'Audit Log',
+  'ai-copilot': 'AI Copilot',
   'user-management': 'User Management',
   settings: 'Settings',
 };
@@ -71,6 +73,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     { id: 'reports', label: 'Reports', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
     { id: 'google-sheets', label: 'Google Sheets', icon: <FileSpreadsheet className="w-[18px] h-[18px]" /> },
     { id: 'audit-log', label: 'Audit Log', icon: <History className="w-[18px] h-[18px]" /> },
+    { id: 'ai-copilot', label: 'AI Copilot', icon: <Bot className="w-[18px] h-[18px]" /> },
   ];
 
   const secondaryNav: Array<{ id: DashboardTab; label: string; icon: React.ReactNode }> = [

@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Workspace user profile with non-PII display and role attributes",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "initials": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "role": { "type": "string", "enum": ["Admin", "Finance Manager", "Employee"], "maxLength": 32 },
+        "organization": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "initials", "role", "organization", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record for authenticated user email",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "WorkspaceInvoice": {
+      "title": "WorkspaceInvoice",
+      "description": "Extracted and reconciled accounts payable invoice record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "vendor": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "invoiceDate": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "dueDate": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "poNumber": { "type": "string", "maxLength": 80 },
+        "subtotal": { "type": "number" },
+        "gst": { "type": "number" },
+        "amount": { "type": "number" },
+        "poAmount": { "type": "number" },
+        "paymentId": { "type": "string", "maxLength": 80 },
+        "status": {
+          "type": "string",
+          "enum": ["Matched", "Mismatch", "Duplicate", "Missing PO", "Low OCR"],
+          "maxLength": 32
+        },
+        "exceptionCategory": {
+          "type": "string",
+          "enum": ["Amount Mismatch", "Missing Purchase Order", "Duplicate Invoice Number", "Low OCR Confidence"],
+          "maxLength": 64
+        },
+        "ocrConfidence": { "type": "number" },
+        "reviewerNote": { "type": "string", "maxLength": 1000 },
+        "resolvedBy": { "type": "string", "maxLength": 120 },
+        "lineItems": { "type": "array", "description": "Bounded up to 25 extracted line items" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "invoiceNumber", "vendor", "invoiceDate", "dueDate", "poNumber", "subtotal", "gst", "amount", "status", "ocrConfidence", "lineItems", "createdAt", "updatedAt"]
+    },
+    "WorkspacePurchaseOrder": {
+      "title": "WorkspacePurchaseOrder",
+      "description": "Authorized departmental purchase order record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "poNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "vendor": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "issuedDate": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "authorizedAmount": { "type": "number" },
+        "billedAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Open", "Matched", "Variance", "Closed"], "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "poNumber", "vendor", "issuedDate", "department", "authorizedAmount", "billedAmount", "status", "createdAt", "updatedAt"]
+    },
+    "WorkspaceAuditLog": {
+      "title": "WorkspaceAuditLog",
+      "description": "Immutable invoice status and reconciliation audit log entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "timestamp": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "invoiceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "vendor": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "action": {
+          "type": "string",
+          "enum": ["Approved & Matched", "Status Changed", "Duplicate Flagged", "Note Updated", "Invoice Extracted", "Sheet Imported"],
+          "maxLength": 48
+        },
+        "previousStatus": { "type": "string", "maxLength": 32 },
+        "newStatus": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "poNumber": { "type": "string", "maxLength": 80 },
+        "note": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actorRole": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "timestamp", "invoiceId", "invoiceNumber", "vendor", "action", "newStatus", "note", "actorName", "actorRole", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Multi-turn Gemini Copilot conversation message with optional grounding source metadata",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"], "maxLength": 16 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "modelUsed": { "type": "string", "maxLength": 64 },
+        "mode": { "type": "string", "enum": ["general", "fast", "search", "deep"], "maxLength": 24 },
+        "timestampLabel": { "type": "string", "maxLength": 64 },
+        "groundingSources": { "type": "array", "description": "Bounded up to 10 grounding citations" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "role", "text", "mode", "timestampLabel", "createdAt"]
+    },
+    "WorkspacePreferences": {
+      "title": "WorkspacePreferences",
+      "description": "User-scoped reconciliation thresholds and export preferences",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "organizationName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "varianceTolerancePercent": { "type": "number" },
+        "autoApproveThreshold": { "type": "number" },
+        "duplicateCheckEnabled": { "type": "boolean" },
+        "requireManagerSignOffAbove": { "type": "number" },
+        "exportFormat": { "type": "string", "enum": ["csv", "excel-csv"], "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "organizationName", "varianceTolerancePercent", "autoApproveThreshold", "duplicateCheckEnabled", "requireManagerSignOffAbove", "exportFormat", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Non-PII workspace user profile keyed by Firebase UID"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII document (email) isolated to owner or admin"
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/WorkspaceInvoice" },
+      "description": "User-owned invoice ledger records"
+    },
+    "/users/{userId}/purchaseOrders/{poId}": {
+      "schema": { "$ref": "#/entities/WorkspacePurchaseOrder" },
+      "description": "User-owned purchase orders"
+    },
+    "/users/{userId}/auditLogs/{auditId}": {
+      "schema": { "$ref": "#/entities/WorkspaceAuditLog" },
+      "description": "Append-only audit log entries for invoice status transitions"
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Persistent multi-turn Gemini AI Copilot chat history"
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WorkspacePreferences" },
+      "description": "Reconciliation rules and workspace settings"
+    }
+  }
+}
