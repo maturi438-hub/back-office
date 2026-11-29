@@ -272,6 +272,48 @@ export const MONTHLY_RECONCILIATION = [
   { month: 'Nov', matchedPct: 86, exceptionPct: 5, matchedCount: 1394, exceptionCount: 42 },
 ];
 
+export interface DailyStatusTrendPoint {
+  date: string;
+  matched: number;
+  mismatch: number;
+  missingPo: number;
+  duplicate: number;
+  lowOcr: number;
+}
+
+export const THIRTY_DAY_STATUS_TRENDS: DailyStatusTrendPoint[] = [
+  { date: 'Oct 30', matched: 38, mismatch: 4, missingPo: 2, duplicate: 1, lowOcr: 1 },
+  { date: 'Oct 31', matched: 42, mismatch: 3, missingPo: 3, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 01', matched: 36, mismatch: 2, missingPo: 2, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 02', matched: 40, mismatch: 3, missingPo: 1, duplicate: 1, lowOcr: 1 },
+  { date: 'Nov 03', matched: 45, mismatch: 4, missingPo: 2, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 04', matched: 49, mismatch: 3, missingPo: 2, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 05', matched: 47, mismatch: 2, missingPo: 1, duplicate: 1, lowOcr: 0 },
+  { date: 'Nov 06', matched: 51, mismatch: 3, missingPo: 2, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 07', matched: 46, mismatch: 2, missingPo: 1, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 08', matched: 41, mismatch: 2, missingPo: 1, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 09', matched: 44, mismatch: 3, missingPo: 2, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 10', matched: 53, mismatch: 3, missingPo: 1, duplicate: 1, lowOcr: 0 },
+  { date: 'Nov 11', matched: 56, mismatch: 2, missingPo: 2, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 12', matched: 54, mismatch: 3, missingPo: 1, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 13', matched: 58, mismatch: 2, missingPo: 2, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 14', matched: 52, mismatch: 2, missingPo: 1, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 15', matched: 48, mismatch: 3, missingPo: 1, duplicate: 1, lowOcr: 0 },
+  { date: 'Nov 16', matched: 55, mismatch: 2, missingPo: 2, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 17', matched: 59, mismatch: 2, missingPo: 1, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 18', matched: 63, mismatch: 3, missingPo: 2, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 19', matched: 61, mismatch: 2, missingPo: 1, duplicate: 1, lowOcr: 0 },
+  { date: 'Nov 20', matched: 66, mismatch: 2, missingPo: 2, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 21', matched: 64, mismatch: 1, missingPo: 1, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 22', matched: 68, mismatch: 2, missingPo: 1, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 23', matched: 65, mismatch: 2, missingPo: 1, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 24', matched: 70, mismatch: 1, missingPo: 1, duplicate: 0, lowOcr: 1 },
+  { date: 'Nov 25', matched: 72, mismatch: 2, missingPo: 1, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 26', matched: 75, mismatch: 1, missingPo: 2, duplicate: 0, lowOcr: 0 },
+  { date: 'Nov 27', matched: 74, mismatch: 2, missingPo: 1, duplicate: 1, lowOcr: 0 },
+  { date: 'Nov 28', matched: 79, mismatch: 1, missingPo: 1, duplicate: 0, lowOcr: 0 },
+];
+
 export const SAMPLE_INVOICE_PRESETS = [
   {
     id: 'sample-clean',

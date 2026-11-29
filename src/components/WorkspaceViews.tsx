@@ -23,6 +23,7 @@ import {
 import { SAMPLE_INVOICE_PRESETS } from '../data/mockData';
 import { downloadCsv, formatCurrency } from '../utils/csvExport';
 import { StatusBadge } from './StatusBadge';
+import { ReportsChartsSection } from './ReportsChartsSection';
 
 /* 1. Invoice Processing View */
 export const InvoiceProcessingView: React.FC<{
@@ -977,6 +978,8 @@ export const ReportsView: React.FC<{
           <p className="font-mono text-2xl font-semibold text-warning tabular-nums mt-1">{exceptionCount}</p>
         </div>
       </div>
+
+      <ReportsChartsSection invoices={invoices} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <article className="bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col justify-between gap-4">
